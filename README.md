@@ -61,6 +61,7 @@ Pour cibler les parcours navigateur, utiliser `.\.venv\Scripts\python.exe -m pyt
 
 ## Documentation
 
+- Vue d’ensemble technique et cartographie du dépôt. [Architecture](ARCHITECTURE.md)
 - Hébergement public, configuration TLS, migrations et sauvegardes. [Render et Neon](docs/readiness/hosting.md)
 - Configuration de l’envoi des e-mails de confirmation et de récupération. [Resend et Webador](docs/lot-7/resend-guide.md)
 - Développement du catalogue, de l’import et des interfaces. [Catalogue](docs/lot-4/local-development.md) · [Import et communes](docs/lot-3/local-development.md) · [Carte](docs/lot-5/local-development.md) · [Calendrier](docs/lot-6/local-development.md)
