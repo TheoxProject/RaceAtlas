@@ -1,0 +1,11 @@
+{
+  "name": "raceatlas-team",
+  "displayName": "RaceAtlas Team",
+  "version": "1.0.0",
+  "description": "Agents et workflows Antigravity pour le développement, la vérification et la livraison continue de RaceAtlas.",
+  "suggestedPrompts": [
+    "Prépare une nouvelle fonctionnalité RaceAtlas sur une branche feature avec brief borné",
+    "Lance la revue indépendante du SHA figé via raceatlas-tester avant merge",
+    "Exécute la suite de vérification locale RaceAtlas sous Windows PowerShell"
+  ]
+}

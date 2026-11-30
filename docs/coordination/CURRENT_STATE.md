@@ -1,13 +1,20 @@
-# RaceAtlas après le gel de la V1
+# État opérationnel RaceAtlas (post-V1)
 
-Point du 19 novembre 2026 à 12:11 UTC. Le tag `v1.0.0` identifie `3967729a21ee8ab8086180e27f1fa24841c54020`. La CI `integrated` de ce commit a réussi. Les PR 21 et 22 et leurs preuves sont référencées dans le dossier de validation. [Validation V1](../readiness/validation-v1.md)
+Point du 30 novembre 2026 (15:45 UTC). La V1.0 est figée sur le tag `v1.0.0` (`3967729a21ee8ab8086180e27f1fa24841c54020`, `main` à `917f1b3` après rafraîchissement documentaire). Les preuves de recette V1 figurent dans le dossier de validation : [Validation V1](../readiness/validation-v1.md).
 
-| Tâche | État | Résultat attendu |
-|---|---|---|
-| DOC-01 · Développeur | DONE | README V1 et commandes Windows à jour. Les documents de travail remplacés restent accessibles via le tag figé. Les guides actifs, preuves d’intégration et contrats sont conservés. |
-| DOC-02 · Coordinateur et Testeur | IN_PROGRESS | Publier la branche documentaire, vérifier son SHA figé et appliquer les contrôles de fusion. |
-| Suite après V1 | TODO | Cadrer l’ajout d’épreuves, la gestion des catégories, la simplification et l’éventuelle transition vers Neon Auth. |
+| Tâche | État | Agent | Résultat attendu |
+|---|---|---|---|
+| `AGY-01` · Migration workflow Antigravity | DONE | Coordinateur | `AGENTS.md` unique consolidé, `ARCHITECTURE.md` versionné, plugin `.agents/plugins/raceatlas-team/` créé, ancienne config Codex retirée, workflow et checkpoint mis à jour sur `feature/antigravity-workflow`. |
+| `POST-V1` · Évolutions fonctionnelles | TODO | À attribuer | Cadrer les pistes post-V1 : ajout d'épreuves, refonte de la gestion des catégories, simplification et évaluation d'une transition vers Neon Auth. |
 
-**Branche.** `feature/v1-documentation-cleanup` dans le worktree `d76c`, depuis le commit tagué. L’état du SHA final, du Testeur et de la CI est consigné dans la PR dès l’ouverture et le gel. Le nettoyage documentaire ne nécessite ni démarrage de PostgreSQL ni opération sur les ressources distantes.
+**Localisation Git.** Branche `feature/antigravity-workflow` créée depuis `main` (`917f1b3`) dans le dépôt principal (`C:/Users/theop/Documents/Sport/UCT/Organisation/RaceAtlas`). Aucun push ni PR ouverte pour cette branche à ce stade. Note : d'anciens worktrees V1 existent encore hors du dépôt.
 
-**Prochaine action.** Publier le commit documentaire et ouvrir la PR en Draft. Vérifier les liens locaux et la portée du diff, puis engager la revue et les contrôles GitHub du SHA. Ne pas rejouer le chargement ponctuel des courses ni la géolocalisation validée lors de la V1.
+**Validation & CI.** Vérifications locales de structure (JSON `plugin.json`, taille `AGENTS.md`, frontmatter YAML, liens relatifs, absence de références obsolètes) validées avant commit ; la sélection CI `ops/ci_selection.py` et la suite applicative restent à exécuter via GitHub Actions ou après provisioning local.
+
+**Environnement local.** Dans ce poste de travail, `.venv`, `node` et `pnpm` ne sont pas encore provisionnés dans le checkout courant ; PostgreSQL Docker et les dépendances dev restent à installer via le skill `raceatlas-verify` avant de lancer les tests applicatifs en local.
+
+**Risques et restrictions.** Conserver les garde-fous de [AGENTS.md](../../AGENTS.md) et [AGENT_WORKFLOW.md](../AGENT_WORKFLOW.md) : aucun déploiement Render, aucune migration Neon distante, aucune collecte FFC live récurrente ni envoi e-mail Resend réel sans accord explicite du propriétaire.
+
+**À ne pas répéter aveuglément.** Ne pas rejouer le chargement ponctuel des courses ni la géolocalisation validée pour la V1, et ne pas éditer directement `main`.
+
+**Prochaine action sûre.** Pousser `feature/antigravity-workflow`, ouvrir la PR, activer `ci:full` pour valider le job `integrated` et lancer la revue indépendante `raceatlas-tester` sur le SHA figé avant merge autonome sur `main`.
