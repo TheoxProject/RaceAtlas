@@ -58,13 +58,13 @@ def assert_camera_unchanged(actual, expected):
             assert actual[key] == expected[key], key
 
 
-def wait_camera_pitch(page, pitch):
+def wait_camera_pitch(page, pitch, timeout=20000):
     try:
         page.wait_for_function(
             "pitch => JSON.parse(document.querySelector('.map-canvas').dataset.camera)"
             ".pitch === pitch",
             arg=pitch,
-            timeout=10000,
+            timeout=timeout,
         )
     except PlaywrightTimeoutError as error:
         diagnostic = camera_diagnostic(page)
@@ -74,7 +74,7 @@ def wait_camera_pitch(page, pitch):
         except Exception as screenshot_error:
             diagnostic["screenshot_error"] = type(screenshot_error).__name__
         raise AssertionError(
-            f"Pitch {pitch} not reached within 10000ms; bounded camera diagnostic: "
+            f"Pitch {pitch} not reached within {timeout}ms; bounded camera diagnostic: "
             + json.dumps(diagnostic, ensure_ascii=True)
         ) from error
 

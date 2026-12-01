@@ -4,7 +4,10 @@ from pathlib import Path
 import pytest
 
 from ops.ci_selection import (
+    ACCOUNTS_E2E_FILE,
     BROWSER,
+    E2E_ACCOUNTS_1_EXPR,
+    E2E_ACCOUNTS_2_EXPR,
     SEAMS,
     SHARDS,
     command,
@@ -119,15 +122,21 @@ def test_integrated_shards_partition_all_available_disjointly():
     selected = plan("push", {}, ["README.md"], available)
     shards = selected["shards"]
     assert set(shards) == set(SHARDS)
-    all_sharded = [path for name in SHARDS for path in shards[name]]
-    assert len(all_sharded) == len(set(all_sharded))
-    assert set(all_sharded) == available
+    primary_sharded = [
+        path
+        for name in ("backend_1", "backend_2", "e2e_accounts_1", "e2e_discovery")
+        for path in shards[name]
+    ]
+    assert len(primary_sharded) == len(set(primary_sharded))
+    all_sharded = {path for name in SHARDS for path in shards[name]}
+    assert all_sharded == available
     for name in SHARDS:
         assert shards[name] == sorted(shards[name])
-    assert shards["e2e_accounts"] == [
+    assert shards["e2e_accounts_1"] == [
         "tests/backend/test_accounts_ui_e2e.py",
         "tests/backend/test_notifications_ui_e2e.py",
     ]
+    assert shards["e2e_accounts_2"] == [ACCOUNTS_E2E_FILE]
     assert set(shards["e2e_discovery"]) == {
         "tests/backend/test_calendar_e2e.py",
         "tests/backend/test_e2e.py",
@@ -137,7 +146,8 @@ def test_integrated_shards_partition_all_available_disjointly():
     }
     assert "tests/backend/test_extra.py" in (shards["backend_1"] + shards["backend_2"])
     assert abs(len(shards["backend_1"]) - len(shards["backend_2"])) <= 1
-    assert selected["e2e_accounts_browser"] is True
+    assert selected["e2e_accounts_1_browser"] is True
+    assert selected["e2e_accounts_2_browser"] is True
     assert selected["e2e_discovery_browser"] is True
 
 
@@ -150,10 +160,12 @@ def test_draft_hosting_only_targets_e2e_discovery_without_browser():
     assert selected["shards"] == {
         "backend_1": [],
         "backend_2": [],
-        "e2e_accounts": [],
+        "e2e_accounts_1": [],
+        "e2e_accounts_2": [],
         "e2e_discovery": ["tests/backend/test_hosting.py"],
     }
-    assert selected["e2e_accounts_browser"] is False
+    assert selected["e2e_accounts_1_browser"] is False
+    assert selected["e2e_accounts_2_browser"] is False
     assert selected["e2e_discovery_browser"] is False
 
 
@@ -163,6 +175,25 @@ def test_command_shard_validation_and_execution():
     assert argv[:4] == [sys.executable, "-m", "pytest", "-v"]
     assert argv[4] == "--junitxml=b1.xml"
     assert argv[5:] == selected["shards"]["backend_1"]
+
+    assert E2E_ACCOUNTS_1_EXPR == f"test_notifications_ui_e2e or not ({E2E_ACCOUNTS_2_EXPR})"
+    argv_acc1 = command(selected, "a1.xml", shard="e2e_accounts_1")
+    assert argv_acc1[5:7] == ["-k", E2E_ACCOUNTS_1_EXPR]
+    assert argv_acc1[7:] == selected["shards"]["e2e_accounts_1"]
+    argv_acc2 = command(selected, "a2.xml", shard="e2e_accounts_2")
+    assert argv_acc2[5:7] == ["-k", E2E_ACCOUNTS_2_EXPR]
+    assert argv_acc2[7:] == [ACCOUNTS_E2E_FILE]
+
+    notif_only = plan(
+        "pull_request",
+        DRAFT,
+        ["tests/backend/test_notifications_ui_e2e.py"],
+        AVAILABLE,
+    )
+    assert command(notif_only, "a1.xml", shard="e2e_accounts_1")[5:] == [
+        "tests/backend/test_notifications_ui_e2e.py"
+    ]
+    assert command(notif_only, "a2.xml", shard="e2e_accounts_2") is None
 
     docs_draft = plan("pull_request", DRAFT, ["README.md"], AVAILABLE)
     assert command(docs_draft, "b1.xml", shard="backend_1") is None
@@ -179,12 +210,13 @@ def test_command_shard_validation_and_execution():
                 "shards": {
                     "backend_1": ["tests/backend/test_foundation.py"],
                     "backend_2": ["tests/backend/test_catalog.py"],
-                    "e2e_accounts": [],
+                    "e2e_accounts_1": [],
+                    "e2e_accounts_2": [ACCOUNTS_E2E_FILE],
                     "e2e_discovery": ["tests/backend/test_e2e.py"],
                 },
             },
             "x.xml",
-            shard="e2e_accounts",
+            shard="e2e_accounts_1",
         )
     with pytest.raises(ValueError):
         command(
@@ -194,7 +226,8 @@ def test_command_shard_validation_and_execution():
                 "shards": {
                     "backend_1": ["--override"],
                     "backend_2": [],
-                    "e2e_accounts": [],
+                    "e2e_accounts_1": [],
+                    "e2e_accounts_2": [],
                     "e2e_discovery": [],
                 },
             },
@@ -237,7 +270,8 @@ def test_workflow_parallel_shards_tmpfs_and_playwright_cache():
         "static-frontend:",
         "backend-1:",
         "backend-2:",
-        "e2e-accounts:",
+        "e2e-accounts-1:",
+        "e2e-accounts-2:",
         "e2e-discovery:",
         "integrated:",
     ):
@@ -245,6 +279,7 @@ def test_workflow_parallel_shards_tmpfs_and_playwright_cache():
     for shard in SHARDS:
         assert f"--shard {shard}" in workflow
     expected_needs = (
-        "needs: [plan, static-frontend, backend-1, backend-2, e2e-accounts, e2e-discovery]"
+        "needs: [plan, static-frontend, backend-1, backend-2, "
+        "e2e-accounts-1, e2e-accounts-2, e2e-discovery]"
     )
     assert expected_needs in workflow

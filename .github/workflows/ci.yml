@@ -33,9 +33,11 @@ jobs:
       browser: ${{ steps.selection.outputs.browser }}
       run_backend_1: ${{ steps.selection.outputs.run_backend_1 }}
       run_backend_2: ${{ steps.selection.outputs.run_backend_2 }}
-      run_e2e_accounts: ${{ steps.selection.outputs.run_e2e_accounts }}
+      run_e2e_accounts_1: ${{ steps.selection.outputs.run_e2e_accounts_1 }}
+      run_e2e_accounts_2: ${{ steps.selection.outputs.run_e2e_accounts_2 }}
       run_e2e_discovery: ${{ steps.selection.outputs.run_e2e_discovery }}
-      e2e_accounts_browser: ${{ steps.selection.outputs.e2e_accounts_browser }}
+      e2e_accounts_1_browser: ${{ steps.selection.outputs.e2e_accounts_1_browser }}
+      e2e_accounts_2_browser: ${{ steps.selection.outputs.e2e_accounts_2_browser }}
       e2e_discovery_browser: ${{ steps.selection.outputs.e2e_discovery_browser }}
       playwright_version: ${{ steps.selection.outputs.playwright_version }}
     steps:
@@ -105,7 +107,7 @@ jobs:
       - run: pnpm --dir frontend test
       - run: pnpm --dir frontend build
       - name: Upload compiled frontend artifact for E2E shards
-        if: needs.plan.outputs.run_e2e_accounts == 'true' || needs.plan.outputs.run_e2e_discovery == 'true'
+        if: needs.plan.outputs.run_e2e_accounts_1 == 'true' || needs.plan.outputs.run_e2e_accounts_2 == 'true' || needs.plan.outputs.run_e2e_discovery == 'true'
         uses: actions/upload-artifact@v4
         with:
           name: frontend-dist-${{ env.EXPECTED_SOURCE_SHA }}-${{ github.run_attempt }}
@@ -209,9 +211,9 @@ jobs:
           if-no-files-found: ignore
           retention-days: 1
 
-  e2e-accounts:
+  e2e-accounts-1:
     needs: [plan, static-frontend]
-    if: needs.plan.outputs.run_e2e_accounts == 'true'
+    if: needs.plan.outputs.run_e2e_accounts_1 == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 12
     services:
@@ -247,24 +249,24 @@ jobs:
           path: frontend/dist
       - name: Cache Playwright Chromium browser
         id: playwright-cache
-        if: needs.plan.outputs.e2e_accounts_browser == 'true'
+        if: needs.plan.outputs.e2e_accounts_1_browser == 'true'
         uses: actions/cache@v4
         with:
           path: ~/.cache/ms-playwright
           key: playwright-chromium-ubuntu-24.04-${{ needs.plan.outputs.playwright_version }}
       - name: Install Playwright system dependencies (cached browser)
-        if: needs.plan.outputs.e2e_accounts_browser == 'true' && steps.playwright-cache.outputs.cache-hit == 'true'
+        if: needs.plan.outputs.e2e_accounts_1_browser == 'true' && steps.playwright-cache.outputs.cache-hit == 'true'
         run: python -m playwright install-deps chromium
       - name: Install Playwright Chromium and system dependencies
-        if: needs.plan.outputs.e2e_accounts_browser == 'true' && steps.playwright-cache.outputs.cache-hit != 'true'
+        if: needs.plan.outputs.e2e_accounts_1_browser == 'true' && steps.playwright-cache.outputs.cache-hit != 'true'
         run: python -m playwright install --with-deps chromium
-      - name: Run e2e_accounts shard
+      - name: Run e2e_accounts_1 shard
         shell: bash
         run: |
           set -euo pipefail
           mkdir -p "$RUNNER_TEMP/raceatlas-results"
           python ops/ci_selection.py --plan "$RUNNER_TEMP/raceatlas-selection.json"
-          python ops/ci_selection.py --run "$RUNNER_TEMP/raceatlas-selection.json" --shard e2e_accounts --junit "$RUNNER_TEMP/raceatlas-results/e2e_accounts.xml"
+          python ops/ci_selection.py --run "$RUNNER_TEMP/raceatlas-selection.json" --shard e2e_accounts_1 --junit "$RUNNER_TEMP/raceatlas-results/e2e_accounts_1.xml"
       - name: Stage only known synthetic browser screenshots on failure
         if: failure()
         shell: bash
@@ -283,11 +285,88 @@ jobs:
               cp -- "$source" "$RUNNER_TEMP/raceatlas-results/screenshots/notifications-$name.png"
             fi
           done
-      - name: Upload e2e_accounts failure evidence for one day
+      - name: Upload e2e_accounts_1 failure evidence for one day
         if: failure()
         uses: actions/upload-artifact@v4
         with:
-          name: e2e-accounts-results-${{ env.EXPECTED_SOURCE_SHA }}-${{ github.run_attempt }}
+          name: e2e-accounts-1-results-${{ env.EXPECTED_SOURCE_SHA }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/raceatlas-results
+          if-no-files-found: ignore
+          retention-days: 1
+
+  e2e-accounts-2:
+    needs: [plan, static-frontend]
+    if: needs.plan.outputs.run_e2e_accounts_2 == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    services:
+      postgres:
+        image: postgres:17.11-alpine
+        env:
+          POSTGRES_USER: raceatlas
+          POSTGRES_PASSWORD: raceatlas
+          POSTGRES_DB: raceatlas_test
+        ports: [5432:5432]
+        options: >-
+          --tmpfs /var/lib/postgresql/data:rw
+          --health-cmd "pg_isready -U raceatlas -d raceatlas_test"
+          --health-interval 2s
+          --health-timeout 5s
+          --health-retries 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: |
+            requirements*.txt
+            constraints.txt
+      - run: python -m pip install -r requirements-dev.txt
+      - uses: actions/download-artifact@v4
+        with:
+          name: frontend-dist-${{ env.EXPECTED_SOURCE_SHA }}-${{ github.run_attempt }}
+          path: frontend/dist
+      - name: Cache Playwright Chromium browser
+        id: playwright-cache
+        if: needs.plan.outputs.e2e_accounts_2_browser == 'true'
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-chromium-ubuntu-24.04-${{ needs.plan.outputs.playwright_version }}
+      - name: Install Playwright system dependencies (cached browser)
+        if: needs.plan.outputs.e2e_accounts_2_browser == 'true' && steps.playwright-cache.outputs.cache-hit == 'true'
+        run: python -m playwright install-deps chromium
+      - name: Install Playwright Chromium and system dependencies
+        if: needs.plan.outputs.e2e_accounts_2_browser == 'true' && steps.playwright-cache.outputs.cache-hit != 'true'
+        run: python -m playwright install --with-deps chromium
+      - name: Run e2e_accounts_2 shard
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/raceatlas-results"
+          python ops/ci_selection.py --plan "$RUNNER_TEMP/raceatlas-selection.json"
+          python ops/ci_selection.py --run "$RUNNER_TEMP/raceatlas-selection.json" --shard e2e_accounts_2 --junit "$RUNNER_TEMP/raceatlas-results/e2e_accounts_2.xml"
+      - name: Stage only known synthetic browser screenshots on failure
+        if: failure()
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/raceatlas-results/screenshots"
+          for name in dialog-desktop reset-form-mobile account-reset account-mobile season-desktop season-mobile calendar-export-desktop security-mobile; do
+            source=".local-tools/accounts-ui-screenshots/$name.png"
+            if [[ -f "$source" && ! -L "$source" ]]; then
+              cp -- "$source" "$RUNNER_TEMP/raceatlas-results/screenshots/accounts-$name.png"
+            fi
+          done
+      - name: Upload e2e_accounts_2 failure evidence for one day
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: e2e-accounts-2-results-${{ env.EXPECTED_SOURCE_SHA }}-${{ github.run_attempt }}
           path: ${{ runner.temp }}/raceatlas-results
           if-no-files-found: ignore
           retention-days: 1
@@ -377,7 +456,7 @@ jobs:
 
   integrated:
     name: ${{ (github.event_name == 'pull_request' && github.event.pull_request.draft && !contains(github.event.pull_request.labels.*.name, 'ci:full')) && 'development' || 'integrated' }}
-    needs: [plan, static-frontend, backend-1, backend-2, e2e-accounts, e2e-discovery]
+    needs: [plan, static-frontend, backend-1, backend-2, e2e-accounts-1, e2e-accounts-2, e2e-discovery]
     if: always()
     runs-on: ubuntu-24.04
     timeout-minutes: 5
@@ -417,8 +496,10 @@ jobs:
           RUN_BACKEND_1: ${{ needs.plan.outputs.run_backend_1 }}
           BACKEND_2_RESULT: ${{ needs.backend-2.result }}
           RUN_BACKEND_2: ${{ needs.plan.outputs.run_backend_2 }}
-          E2E_ACCOUNTS_RESULT: ${{ needs.e2e-accounts.result }}
-          RUN_E2E_ACCOUNTS: ${{ needs.plan.outputs.run_e2e_accounts }}
+          E2E_ACCOUNTS_1_RESULT: ${{ needs.e2e-accounts-1.result }}
+          RUN_E2E_ACCOUNTS_1: ${{ needs.plan.outputs.run_e2e_accounts_1 }}
+          E2E_ACCOUNTS_2_RESULT: ${{ needs.e2e-accounts-2.result }}
+          RUN_E2E_ACCOUNTS_2: ${{ needs.plan.outputs.run_e2e_accounts_2 }}
           E2E_DISCOVERY_RESULT: ${{ needs.e2e-discovery.result }}
           RUN_E2E_DISCOVERY: ${{ needs.plan.outputs.run_e2e_discovery }}
         run: |
@@ -442,7 +523,8 @@ jobs:
           }
           check_shard backend-1 "$BACKEND_1_RESULT" "$RUN_BACKEND_1"
           check_shard backend-2 "$BACKEND_2_RESULT" "$RUN_BACKEND_2"
-          check_shard e2e-accounts "$E2E_ACCOUNTS_RESULT" "$RUN_E2E_ACCOUNTS"
+          check_shard e2e-accounts-1 "$E2E_ACCOUNTS_1_RESULT" "$RUN_E2E_ACCOUNTS_1"
+          check_shard e2e-accounts-2 "$E2E_ACCOUNTS_2_RESULT" "$RUN_E2E_ACCOUNTS_2"
           check_shard e2e-discovery "$E2E_DISCOVERY_RESULT" "$RUN_E2E_DISCOVERY"
       - name: Summarize the exact source validation
         if: always()
@@ -456,14 +538,15 @@ jobs:
           STATIC_FRONTEND_RESULT: ${{ needs.static-frontend.result }}
           BACKEND_1_RESULT: ${{ needs.backend-1.result }}
           BACKEND_2_RESULT: ${{ needs.backend-2.result }}
-          E2E_ACCOUNTS_RESULT: ${{ needs.e2e-accounts.result }}
+          E2E_ACCOUNTS_1_RESULT: ${{ needs.e2e-accounts-1.result }}
+          E2E_ACCOUNTS_2_RESULT: ${{ needs.e2e-accounts-2.result }}
           E2E_DISCOVERY_RESULT: ${{ needs.e2e-discovery.result }}
         run: |
           printf '## RaceAtlas validation\n\nSource SHA: %s\n\nResult: %s\n' "$EXPECTED_SOURCE_SHA" "$VALIDATION_STATUS" >> "$GITHUB_STEP_SUMMARY"
           printf '\nMode: %s; backend: %s; reason: %s\n' \
             "$VALIDATION_MODE" "$BACKEND_MODE" "$SELECTION_REASON" >> "$GITHUB_STEP_SUMMARY"
-          printf '\nJobs: plan=%s, static-frontend=%s, backend-1=%s, backend-2=%s, e2e-accounts=%s, e2e-discovery=%s\n' \
-            "$PLAN_RESULT" "$STATIC_FRONTEND_RESULT" "$BACKEND_1_RESULT" "$BACKEND_2_RESULT" "$E2E_ACCOUNTS_RESULT" "$E2E_DISCOVERY_RESULT" >> "$GITHUB_STEP_SUMMARY"
+          printf '\nJobs: plan=%s, static-frontend=%s, backend-1=%s, backend-2=%s, e2e-accounts-1=%s, e2e-accounts-2=%s, e2e-discovery=%s\n' \
+            "$PLAN_RESULT" "$STATIC_FRONTEND_RESULT" "$BACKEND_1_RESULT" "$BACKEND_2_RESULT" "$E2E_ACCOUNTS_1_RESULT" "$E2E_ACCOUNTS_2_RESULT" "$E2E_DISCOVERY_RESULT" >> "$GITHUB_STEP_SUMMARY"
           if [[ "$VALIDATION_MODE" != integrated ]]; then
             printf '\nDevelopment evidence only: a green run is NOT the merge gate.\n' >> "$GITHUB_STEP_SUMMARY"
           fi

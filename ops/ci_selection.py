@@ -47,12 +47,13 @@ BROWSER = {
     "test_notifications_ui_e2e.py",
     "test_map_altitude_regression.py",
 }
-E2E_ACCOUNTS = {
-    "tests/backend/test_accounts_ui_e2e.py",
-    "tests/backend/test_notifications_ui_e2e.py",
-}
+ACCOUNTS_E2E_FILE = "tests/backend/test_accounts_ui_e2e.py"
+NOTIFICATIONS_E2E_FILE = "tests/backend/test_notifications_ui_e2e.py"
+E2E_ACCOUNTS_FILES = {ACCOUNTS_E2E_FILE, NOTIFICATIONS_E2E_FILE}
+E2E_ACCOUNTS_2_EXPR = "season or security_reauth or password_and_delete"
+E2E_ACCOUNTS_1_EXPR = f"test_notifications_ui_e2e or not ({E2E_ACCOUNTS_2_EXPR})"
 COMPILED_FRONTEND_TESTS = {"tests/backend/test_hosting.py"}
-SHARDS = ("backend_1", "backend_2", "e2e_accounts", "e2e_discovery")
+SHARDS = ("backend_1", "backend_2", "e2e_accounts_1", "e2e_accounts_2", "e2e_discovery")
 TEST = re.compile(r"tests/backend/test_[A-Za-z0-9_]+\.py\Z")
 
 
@@ -138,18 +139,21 @@ def shard_tests(selection, available):
         target = sorted(selection.get("tests", []))
     else:
         target = []
-    e2e_accounts = [path for path in target if path in E2E_ACCOUNTS]
+    e2e_accounts_1 = [path for path in target if path in E2E_ACCOUNTS_FILES]
+    e2e_accounts_2 = [path for path in target if path == ACCOUNTS_E2E_FILE]
     e2e_discovery = [
         path
         for path in target
-        if path not in E2E_ACCOUNTS and (is_browser_test(path) or path in COMPILED_FRONTEND_TESTS)
+        if path not in E2E_ACCOUNTS_FILES
+        and (is_browser_test(path) or path in COMPILED_FRONTEND_TESTS)
     ]
-    excluded = set(e2e_accounts) | set(e2e_discovery)
+    excluded = set(e2e_accounts_1) | set(e2e_discovery)
     pure_backend = [path for path in target if path not in excluded]
     return {
         "backend_1": pure_backend[0::2],
         "backend_2": pure_backend[1::2],
-        "e2e_accounts": e2e_accounts,
+        "e2e_accounts_1": e2e_accounts_1,
+        "e2e_accounts_2": e2e_accounts_2,
         "e2e_discovery": e2e_discovery,
     }
 
@@ -167,8 +171,11 @@ def plan(event_name, event, paths, available):
         is_browser_test(path) for path in selection["tests"]
     )
     selection["shards"] = shards
-    selection["e2e_accounts_browser"] = any(
-        is_browser_test(path) for path in shards["e2e_accounts"]
+    selection["e2e_accounts_1_browser"] = any(
+        is_browser_test(path) for path in shards["e2e_accounts_1"]
+    )
+    selection["e2e_accounts_2_browser"] = any(
+        is_browser_test(path) for path in shards["e2e_accounts_2"]
     )
     selection["e2e_discovery_browser"] = any(
         is_browser_test(path) for path in shards["e2e_discovery"]
@@ -198,7 +205,12 @@ def command(selection, junit, shard=None):
             return None
         if any(not isinstance(path, str) or not TEST.fullmatch(path) for path in tests):
             raise ValueError("Invalid shard test path")
-        return [sys.executable, "-m", "pytest", "-v", "--junitxml=" + str(junit)] + tests
+        extra = []
+        if shard == "e2e_accounts_1" and ACCOUNTS_E2E_FILE in tests:
+            extra = ["-k", E2E_ACCOUNTS_1_EXPR]
+        elif shard == "e2e_accounts_2":
+            extra = ["-k", E2E_ACCOUNTS_2_EXPR]
+        return [sys.executable, "-m", "pytest", "-v", "--junitxml=" + str(junit)] + extra + tests
     if selection["backend"] == "none":
         return None
     tests = selection.get("tests", [])
@@ -248,7 +260,11 @@ def main():
         for shard in SHARDS:
             enabled = bool(selected["shards"][shard])
             print(f"run_{shard}={str(enabled).lower()}", file=output)
-        for key in ("e2e_accounts_browser", "e2e_discovery_browser"):
+        for key in (
+            "e2e_accounts_1_browser",
+            "e2e_accounts_2_browser",
+            "e2e_discovery_browser",
+        ):
             print(f"{key}={str(selected[key]).lower()}", file=output)
         print(f"playwright_version={playwright_version()}", file=output)
     print(
