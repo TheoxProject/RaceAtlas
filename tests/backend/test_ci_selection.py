@@ -1,8 +1,18 @@
+import sys
 from pathlib import Path
 
 import pytest
 
-from ops.ci_selection import BROWSER, SEAMS, command, plan, select_backend, validation_mode
+from ops.ci_selection import (
+    BROWSER,
+    SEAMS,
+    SHARDS,
+    command,
+    plan,
+    playwright_version,
+    select_backend,
+    validation_mode,
+)
 
 AVAILABLE = {"tests/backend/" + name for names in SEAMS.values() for name in names} | {
     "tests/backend/" + name for name in BROWSER
@@ -92,3 +102,149 @@ def test_real_seams_exist_and_workflow_retains_full_gate_and_guards():
     assert "pull_request_target" not in workflow
     assert "raceatlas-check-source.sh" in workflow and "ci:full" in workflow
     assert validation_mode("pull_request", DRAFT) == "development"
+
+
+def test_browser_set_covers_all_five_e2e_suites():
+    assert BROWSER == {
+        "test_e2e.py",
+        "test_calendar_e2e.py",
+        "test_accounts_ui_e2e.py",
+        "test_notifications_ui_e2e.py",
+        "test_map_altitude_regression.py",
+    }
+
+
+def test_integrated_shards_partition_all_available_disjointly():
+    available = AVAILABLE | {"tests/backend/test_extra.py", "tests/backend/test_extra_e2e.py"}
+    selected = plan("push", {}, ["README.md"], available)
+    shards = selected["shards"]
+    assert set(shards) == set(SHARDS)
+    all_sharded = [path for name in SHARDS for path in shards[name]]
+    assert len(all_sharded) == len(set(all_sharded))
+    assert set(all_sharded) == available
+    for name in SHARDS:
+        assert shards[name] == sorted(shards[name])
+    assert shards["e2e_accounts"] == [
+        "tests/backend/test_accounts_ui_e2e.py",
+        "tests/backend/test_notifications_ui_e2e.py",
+    ]
+    assert set(shards["e2e_discovery"]) == {
+        "tests/backend/test_calendar_e2e.py",
+        "tests/backend/test_e2e.py",
+        "tests/backend/test_extra_e2e.py",
+        "tests/backend/test_hosting.py",
+        "tests/backend/test_map_altitude_regression.py",
+    }
+    assert "tests/backend/test_extra.py" in (shards["backend_1"] + shards["backend_2"])
+    assert abs(len(shards["backend_1"]) - len(shards["backend_2"])) <= 1
+    assert selected["e2e_accounts_browser"] is True
+    assert selected["e2e_discovery_browser"] is True
+
+
+def test_draft_hosting_only_targets_e2e_discovery_without_browser():
+    available = AVAILABLE | {"tests/backend/test_hosting.py"}
+    selected = plan("pull_request", DRAFT, ["tests/backend/test_hosting.py"], available)
+    assert selected["mode"] == "development"
+    assert selected["backend"] == "targeted"
+    assert selected["browser"] is False
+    assert selected["shards"] == {
+        "backend_1": [],
+        "backend_2": [],
+        "e2e_accounts": [],
+        "e2e_discovery": ["tests/backend/test_hosting.py"],
+    }
+    assert selected["e2e_accounts_browser"] is False
+    assert selected["e2e_discovery_browser"] is False
+
+
+def test_command_shard_validation_and_execution():
+    selected = plan("push", {}, [], AVAILABLE)
+    argv = command(selected, "b1.xml", shard="backend_1")
+    assert argv[:4] == [sys.executable, "-m", "pytest", "-v"]
+    assert argv[4] == "--junitxml=b1.xml"
+    assert argv[5:] == selected["shards"]["backend_1"]
+
+    docs_draft = plan("pull_request", DRAFT, ["README.md"], AVAILABLE)
+    assert command(docs_draft, "b1.xml", shard="backend_1") is None
+
+    with pytest.raises(ValueError):
+        command(selected, "x.xml", shard="unknown")
+    with pytest.raises(ValueError):
+        command({"mode": "integrated", "backend": "full"}, "x.xml", shard="backend_1")
+    with pytest.raises(ValueError):
+        command(
+            {
+                "mode": "integrated",
+                "backend": "full",
+                "shards": {
+                    "backend_1": ["tests/backend/test_foundation.py"],
+                    "backend_2": ["tests/backend/test_catalog.py"],
+                    "e2e_accounts": [],
+                    "e2e_discovery": ["tests/backend/test_e2e.py"],
+                },
+            },
+            "x.xml",
+            shard="e2e_accounts",
+        )
+    with pytest.raises(ValueError):
+        command(
+            {
+                "mode": "development",
+                "backend": "targeted",
+                "shards": {
+                    "backend_1": ["--override"],
+                    "backend_2": [],
+                    "e2e_accounts": [],
+                    "e2e_discovery": [],
+                },
+            },
+            "x.xml",
+            shard="backend_1",
+        )
+
+
+def test_playwright_version_reads_constraints(tmp_path):
+    assert playwright_version(Path("constraints.txt")) == "playwright==1.56.0"
+    assert playwright_version(tmp_path / "missing.txt") == "unknown"
+    empty = tmp_path / "empty.txt"
+    empty.write_text("Flask==3.1.2\n", encoding="utf-8")
+    assert playwright_version(empty) == "unknown"
+
+
+def test_workflow_parallel_shards_tmpfs_and_playwright_cache():
+    workflow = Path(".github/workflows/ci.yml").read_text(encoding="utf-8")
+    for event in (
+        "opened",
+        "synchronize",
+        "reopened",
+        "labeled",
+        "unlabeled",
+        "ready_for_review",
+        "converted_to_draft",
+    ):
+        assert event in workflow
+    assert "persist-credentials: false" in workflow
+    assert "contents: read" in workflow
+    assert "pull_request_target" not in workflow
+    assert "raceatlas-check-source.sh" in workflow
+    assert "ci:full" in workflow
+    assert "postgres:17.11-alpine" in workflow
+    assert "--tmpfs /var/lib/postgresql/data:rw" in workflow
+    assert "actions/cache@v4" in workflow
+    assert "playwright-chromium-ubuntu-24.04-" in workflow
+    for job in (
+        "plan:",
+        "static-frontend:",
+        "backend-1:",
+        "backend-2:",
+        "e2e-accounts:",
+        "e2e-discovery:",
+        "integrated:",
+    ):
+        assert f"\n  {job}\n" in workflow
+    for shard in SHARDS:
+        assert f"--shard {shard}" in workflow
+    expected_needs = (
+        "needs: [plan, static-frontend, backend-1, backend-2, e2e-accounts, e2e-discovery]"
+    )
+    assert expected_needs in workflow

@@ -40,8 +40,36 @@ SEAMS = {
     "ops/ci_selection.py": {"test_ci_selection.py"},
     ".github/workflows/ci.yml": {"test_ci_selection.py"},
 }
-BROWSER = {"test_e2e.py", "test_calendar_e2e.py", "test_accounts_ui_e2e.py"}
+BROWSER = {
+    "test_e2e.py",
+    "test_calendar_e2e.py",
+    "test_accounts_ui_e2e.py",
+    "test_notifications_ui_e2e.py",
+    "test_map_altitude_regression.py",
+}
+E2E_ACCOUNTS = {
+    "tests/backend/test_accounts_ui_e2e.py",
+    "tests/backend/test_notifications_ui_e2e.py",
+}
+COMPILED_FRONTEND_TESTS = {"tests/backend/test_hosting.py"}
+SHARDS = ("backend_1", "backend_2", "e2e_accounts", "e2e_discovery")
 TEST = re.compile(r"tests/backend/test_[A-Za-z0-9_]+\.py\Z")
+
+
+def is_browser_test(path):
+    name = Path(path).name
+    return name in BROWSER or name.endswith("_e2e.py")
+
+
+def playwright_version(constraints_path=Path("constraints.txt")):
+    path = Path(constraints_path)
+    if not path.is_file():
+        return "unknown"
+    for raw_line in path.read_text(encoding="utf-8").splitlines():
+        line = raw_line.strip()
+        if line.startswith("playwright=="):
+            return line
+    return "unknown"
 
 
 def validation_mode(event_name, event):
@@ -103,6 +131,29 @@ def changed_paths(base, head):
     return result.stdout.decode("utf-8").rstrip("\0").split("\0") if result.stdout else []
 
 
+def shard_tests(selection, available):
+    if selection.get("backend") == "full":
+        target = sorted(available)
+    elif selection.get("backend") == "targeted":
+        target = sorted(selection.get("tests", []))
+    else:
+        target = []
+    e2e_accounts = [path for path in target if path in E2E_ACCOUNTS]
+    e2e_discovery = [
+        path
+        for path in target
+        if path not in E2E_ACCOUNTS and (is_browser_test(path) or path in COMPILED_FRONTEND_TESTS)
+    ]
+    excluded = set(e2e_accounts) | set(e2e_discovery)
+    pure_backend = [path for path in target if path not in excluded]
+    return {
+        "backend_1": pure_backend[0::2],
+        "backend_2": pure_backend[1::2],
+        "e2e_accounts": e2e_accounts,
+        "e2e_discovery": e2e_discovery,
+    }
+
+
 def plan(event_name, event, paths, available):
     mode = validation_mode(event_name, event)
     selection = (
@@ -110,20 +161,44 @@ def plan(event_name, event, paths, available):
         if mode == "integrated"
         else select_backend(paths, available)
     )
+    shards = shard_tests(selection, available)
     selection["mode"] = mode
     selection["browser"] = selection["backend"] == "full" or any(
-        Path(path).name in BROWSER for path in selection["tests"]
+        is_browser_test(path) for path in selection["tests"]
+    )
+    selection["shards"] = shards
+    selection["e2e_accounts_browser"] = any(
+        is_browser_test(path) for path in shards["e2e_accounts"]
+    )
+    selection["e2e_discovery_browser"] = any(
+        is_browser_test(path) for path in shards["e2e_discovery"]
     )
     return selection
 
 
-def command(selection, junit):
+def command(selection, junit, shard=None):
     if selection.get("mode") not in {"development", "integrated"} or selection.get(
         "backend"
     ) not in {"full", "targeted", "none"}:
         raise ValueError("Invalid validation mode")
     if selection["mode"] == "integrated" and selection["backend"] != "full":
         raise ValueError("Integration cannot select a partial suite")
+    if shard is not None:
+        if shard not in SHARDS:
+            raise ValueError("Invalid shard name")
+        shards = selection.get("shards")
+        if not isinstance(shards, dict) or shard not in shards:
+            raise ValueError("Missing shard plan")
+        tests = shards[shard]
+        if not isinstance(tests, list):
+            raise ValueError("Invalid shard test path")
+        if selection["mode"] == "integrated" and not tests:
+            raise ValueError("Integration shard cannot be empty")
+        if not tests:
+            return None
+        if any(not isinstance(path, str) or not TEST.fullmatch(path) for path in tests):
+            raise ValueError("Invalid shard test path")
+        return [sys.executable, "-m", "pytest", "-v", "--junitxml=" + str(junit)] + tests
     if selection["backend"] == "none":
         return None
     tests = selection.get("tests", [])
@@ -141,10 +216,11 @@ def main():
     parser.add_argument("--plan", type=Path)
     parser.add_argument("--run", type=Path)
     parser.add_argument("--junit", type=Path)
+    parser.add_argument("--shard")
     args = parser.parse_args()
     if args.run:
         selected = json.loads(args.run.read_text(encoding="utf-8"))
-        argv = command(selected, args.junit)
+        argv = command(selected, args.junit, shard=args.shard)
         if argv is None:
             print("Development: no backend selected (docs-only/empty); not an integration gate.")
             return 0
@@ -169,6 +245,12 @@ def main():
     with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as output:
         for key in ("mode", "backend", "reason", "browser"):
             print(f"{key}={str(selected[key]).lower()}", file=output)
+        for shard in SHARDS:
+            enabled = bool(selected["shards"][shard])
+            print(f"run_{shard}={str(enabled).lower()}", file=output)
+        for key in ("e2e_accounts_browser", "e2e_discovery_browser"):
+            print(f"{key}={str(selected[key]).lower()}", file=output)
+        print(f"playwright_version={playwright_version()}", file=output)
     print(
         f"Validation {selected['mode']}; backend={selected['backend']}; "
         f"reason={selected['reason']}; selected={len(selected['tests'])}"
