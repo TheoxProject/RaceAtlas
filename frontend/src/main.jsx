@@ -1,7 +1,18 @@
+/**
+ * Browser entry point importing modular RaceAtlas V2 stylesheets and mounting App.
+ */
+import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { App } from './App.jsx';
-import './style.css';
-import { captureAccountAction } from './accountBootstrap.js';
+import './styles/tokens.css';
+import './styles/base.css';
+import './styles/toolbar.css';
+import './styles/map.css';
+import './styles/drawer.css';
+import './styles/calendar.css';
 
-const accountAction = captureAccountAction(window.location, window.history);
-createRoot(document.getElementById('root')).render(<App initialAccountAction={accountAction} />);
+createRoot(document.getElementById('root')).render(
+  <StrictMode>
+    <App />
+  </StrictMode>,
+);

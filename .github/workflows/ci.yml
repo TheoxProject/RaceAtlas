@@ -1,10 +1,10 @@
-name: Core foundation
+name: RaceAtlas CI
 
 on:
   pull_request:
     types: [opened, synchronize, reopened, labeled, unlabeled, ready_for_review, converted_to_draft]
   push:
-    branches: [main, feature/core-foundation]
+    branches: [main]
 
 permissions:
   contents: read
@@ -30,14 +30,8 @@ jobs:
       mode: ${{ steps.selection.outputs.mode }}
       backend: ${{ steps.selection.outputs.backend }}
       reason: ${{ steps.selection.outputs.reason }}
-      browser: ${{ steps.selection.outputs.browser }}
-      run_backend_1: ${{ steps.selection.outputs.run_backend_1 }}
-      run_backend_2: ${{ steps.selection.outputs.run_backend_2 }}
-      run_e2e_accounts_1: ${{ steps.selection.outputs.run_e2e_accounts_1 }}
-      run_e2e_accounts_2: ${{ steps.selection.outputs.run_e2e_accounts_2 }}
+      run_backend: ${{ steps.selection.outputs.run_backend }}
       run_e2e_discovery: ${{ steps.selection.outputs.run_e2e_discovery }}
-      e2e_accounts_1_browser: ${{ steps.selection.outputs.e2e_accounts_1_browser }}
-      e2e_accounts_2_browser: ${{ steps.selection.outputs.e2e_accounts_2_browser }}
       e2e_discovery_browser: ${{ steps.selection.outputs.e2e_discovery_browser }}
       playwright_version: ${{ steps.selection.outputs.playwright_version }}
     steps:
@@ -45,31 +39,10 @@ jobs:
         with:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
           persist-credentials: false
-      - name: Verify source and current PR head
-        shell: bash
-        run: |
-          set -euo pipefail
-          cat > "$RUNNER_TEMP/raceatlas-check-source.sh" <<'BASH'
-          set -euo pipefail
-          actual="$(git rev-parse HEAD)"
-          if [[ "$actual" != "$EXPECTED_SOURCE_SHA" ]]; then
-            echo '::error::Checkout does not match the expected source SHA.'
-            exit 1
-          fi
-          if [[ -n "${PR_NUMBER:-}" ]]; then
-            observed="$(GIT_TERMINAL_PROMPT=0 git -c credential.helper= -c http.extraHeader= ls-remote --exit-code origin "refs/pull/$PR_NUMBER/head" | cut -f1)"
-            if [[ "$observed" != "$EXPECTED_SOURCE_SHA" ]]; then
-              echo '::error::PR head changed; this run cannot validate the current source.'
-              exit 1
-            fi
-          fi
-          printf 'Verified source: %s\n' "$actual"
-          BASH
-          bash "$RUNNER_TEMP/raceatlas-check-source.sh"
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - name: Select conservative development seams or complete integration
+      - name: Select development seams or full integration
         id: selection
         run: python ops/ci_selection.py --plan "$RUNNER_TEMP/raceatlas-selection.json"
 
@@ -106,8 +79,8 @@ jobs:
       - run: pnpm --dir frontend lint
       - run: pnpm --dir frontend test
       - run: pnpm --dir frontend build
-      - name: Upload compiled frontend artifact for E2E shards
-        if: needs.plan.outputs.run_e2e_accounts_1 == 'true' || needs.plan.outputs.run_e2e_accounts_2 == 'true' || needs.plan.outputs.run_e2e_discovery == 'true'
+      - name: Upload compiled frontend artifact
+        if: needs.plan.outputs.run_e2e_discovery == 'true'
         uses: actions/upload-artifact@v4
         with:
           name: frontend-dist-${{ env.EXPECTED_SOURCE_SHA }}-${{ github.run_attempt }}
@@ -115,9 +88,9 @@ jobs:
           retention-days: 1
           if-no-files-found: error
 
-  backend-1:
+  backend:
     needs: [plan]
-    if: needs.plan.outputs.run_backend_1 == 'true'
+    if: needs.plan.outputs.run_backend == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     services:
@@ -147,229 +120,13 @@ jobs:
             requirements*.txt
             constraints.txt
       - run: python -m pip install -r requirements-dev.txt
-      - name: Run backend_1 shard
+      - name: Run backend shard
         shell: bash
         run: |
           set -euo pipefail
           mkdir -p "$RUNNER_TEMP/raceatlas-results"
           python ops/ci_selection.py --plan "$RUNNER_TEMP/raceatlas-selection.json"
-          python ops/ci_selection.py --run "$RUNNER_TEMP/raceatlas-selection.json" --shard backend_1 --junit "$RUNNER_TEMP/raceatlas-results/backend_1.xml"
-      - name: Upload backend_1 failure evidence for one day
-        if: failure()
-        uses: actions/upload-artifact@v4
-        with:
-          name: backend-1-results-${{ env.EXPECTED_SOURCE_SHA }}-${{ github.run_attempt }}
-          path: ${{ runner.temp }}/raceatlas-results
-          if-no-files-found: ignore
-          retention-days: 1
-
-  backend-2:
-    needs: [plan]
-    if: needs.plan.outputs.run_backend_2 == 'true'
-    runs-on: ubuntu-24.04
-    timeout-minutes: 10
-    services:
-      postgres:
-        image: postgres:17.11-alpine
-        env:
-          POSTGRES_USER: raceatlas
-          POSTGRES_PASSWORD: raceatlas
-          POSTGRES_DB: raceatlas_test
-        ports: [5432:5432]
-        options: >-
-          --tmpfs /var/lib/postgresql/data:rw
-          --health-cmd "pg_isready -U raceatlas -d raceatlas_test"
-          --health-interval 2s
-          --health-timeout 5s
-          --health-retries 15
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          ref: ${{ github.event.pull_request.head.sha || github.sha }}
-          persist-credentials: false
-      - uses: actions/setup-python@v5
-        with:
-          python-version: "3.12"
-          cache: pip
-          cache-dependency-path: |
-            requirements*.txt
-            constraints.txt
-      - run: python -m pip install -r requirements-dev.txt
-      - name: Run backend_2 shard
-        shell: bash
-        run: |
-          set -euo pipefail
-          mkdir -p "$RUNNER_TEMP/raceatlas-results"
-          python ops/ci_selection.py --plan "$RUNNER_TEMP/raceatlas-selection.json"
-          python ops/ci_selection.py --run "$RUNNER_TEMP/raceatlas-selection.json" --shard backend_2 --junit "$RUNNER_TEMP/raceatlas-results/backend_2.xml"
-      - name: Upload backend_2 failure evidence for one day
-        if: failure()
-        uses: actions/upload-artifact@v4
-        with:
-          name: backend-2-results-${{ env.EXPECTED_SOURCE_SHA }}-${{ github.run_attempt }}
-          path: ${{ runner.temp }}/raceatlas-results
-          if-no-files-found: ignore
-          retention-days: 1
-
-  e2e-accounts-1:
-    needs: [plan, static-frontend]
-    if: needs.plan.outputs.run_e2e_accounts_1 == 'true'
-    runs-on: ubuntu-24.04
-    timeout-minutes: 12
-    services:
-      postgres:
-        image: postgres:17.11-alpine
-        env:
-          POSTGRES_USER: raceatlas
-          POSTGRES_PASSWORD: raceatlas
-          POSTGRES_DB: raceatlas_test
-        ports: [5432:5432]
-        options: >-
-          --tmpfs /var/lib/postgresql/data:rw
-          --health-cmd "pg_isready -U raceatlas -d raceatlas_test"
-          --health-interval 2s
-          --health-timeout 5s
-          --health-retries 15
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          ref: ${{ github.event.pull_request.head.sha || github.sha }}
-          persist-credentials: false
-      - uses: actions/setup-python@v5
-        with:
-          python-version: "3.12"
-          cache: pip
-          cache-dependency-path: |
-            requirements*.txt
-            constraints.txt
-      - run: python -m pip install -r requirements-dev.txt
-      - uses: actions/download-artifact@v4
-        with:
-          name: frontend-dist-${{ env.EXPECTED_SOURCE_SHA }}-${{ github.run_attempt }}
-          path: frontend/dist
-      - name: Cache Playwright Chromium browser
-        id: playwright-cache
-        if: needs.plan.outputs.e2e_accounts_1_browser == 'true'
-        uses: actions/cache@v4
-        with:
-          path: ~/.cache/ms-playwright
-          key: playwright-chromium-ubuntu-24.04-${{ needs.plan.outputs.playwright_version }}
-      - name: Install Playwright system dependencies (cached browser)
-        if: needs.plan.outputs.e2e_accounts_1_browser == 'true' && steps.playwright-cache.outputs.cache-hit == 'true'
-        run: python -m playwright install-deps chromium
-      - name: Install Playwright Chromium and system dependencies
-        if: needs.plan.outputs.e2e_accounts_1_browser == 'true' && steps.playwright-cache.outputs.cache-hit != 'true'
-        run: python -m playwright install --with-deps chromium
-      - name: Run e2e_accounts_1 shard
-        shell: bash
-        run: |
-          set -euo pipefail
-          mkdir -p "$RUNNER_TEMP/raceatlas-results"
-          python ops/ci_selection.py --plan "$RUNNER_TEMP/raceatlas-selection.json"
-          python ops/ci_selection.py --run "$RUNNER_TEMP/raceatlas-selection.json" --shard e2e_accounts_1 --junit "$RUNNER_TEMP/raceatlas-results/e2e_accounts_1.xml"
-      - name: Stage only known synthetic browser screenshots on failure
-        if: failure()
-        shell: bash
-        run: |
-          set -euo pipefail
-          mkdir -p "$RUNNER_TEMP/raceatlas-results/screenshots"
-          for name in dialog-desktop reset-form-mobile account-reset account-mobile season-desktop season-mobile calendar-export-desktop security-mobile; do
-            source=".local-tools/accounts-ui-screenshots/$name.png"
-            if [[ -f "$source" && ! -L "$source" ]]; then
-              cp -- "$source" "$RUNNER_TEMP/raceatlas-results/screenshots/accounts-$name.png"
-            fi
-          done
-          for name in desktop mobile; do
-            source=".local-tools/notifications-ui-screenshots/$name.png"
-            if [[ -f "$source" && ! -L "$source" ]]; then
-              cp -- "$source" "$RUNNER_TEMP/raceatlas-results/screenshots/notifications-$name.png"
-            fi
-          done
-      - name: Upload e2e_accounts_1 failure evidence for one day
-        if: failure()
-        uses: actions/upload-artifact@v4
-        with:
-          name: e2e-accounts-1-results-${{ env.EXPECTED_SOURCE_SHA }}-${{ github.run_attempt }}
-          path: ${{ runner.temp }}/raceatlas-results
-          if-no-files-found: ignore
-          retention-days: 1
-
-  e2e-accounts-2:
-    needs: [plan, static-frontend]
-    if: needs.plan.outputs.run_e2e_accounts_2 == 'true'
-    runs-on: ubuntu-24.04
-    timeout-minutes: 12
-    services:
-      postgres:
-        image: postgres:17.11-alpine
-        env:
-          POSTGRES_USER: raceatlas
-          POSTGRES_PASSWORD: raceatlas
-          POSTGRES_DB: raceatlas_test
-        ports: [5432:5432]
-        options: >-
-          --tmpfs /var/lib/postgresql/data:rw
-          --health-cmd "pg_isready -U raceatlas -d raceatlas_test"
-          --health-interval 2s
-          --health-timeout 5s
-          --health-retries 15
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          ref: ${{ github.event.pull_request.head.sha || github.sha }}
-          persist-credentials: false
-      - uses: actions/setup-python@v5
-        with:
-          python-version: "3.12"
-          cache: pip
-          cache-dependency-path: |
-            requirements*.txt
-            constraints.txt
-      - run: python -m pip install -r requirements-dev.txt
-      - uses: actions/download-artifact@v4
-        with:
-          name: frontend-dist-${{ env.EXPECTED_SOURCE_SHA }}-${{ github.run_attempt }}
-          path: frontend/dist
-      - name: Cache Playwright Chromium browser
-        id: playwright-cache
-        if: needs.plan.outputs.e2e_accounts_2_browser == 'true'
-        uses: actions/cache@v4
-        with:
-          path: ~/.cache/ms-playwright
-          key: playwright-chromium-ubuntu-24.04-${{ needs.plan.outputs.playwright_version }}
-      - name: Install Playwright system dependencies (cached browser)
-        if: needs.plan.outputs.e2e_accounts_2_browser == 'true' && steps.playwright-cache.outputs.cache-hit == 'true'
-        run: python -m playwright install-deps chromium
-      - name: Install Playwright Chromium and system dependencies
-        if: needs.plan.outputs.e2e_accounts_2_browser == 'true' && steps.playwright-cache.outputs.cache-hit != 'true'
-        run: python -m playwright install --with-deps chromium
-      - name: Run e2e_accounts_2 shard
-        shell: bash
-        run: |
-          set -euo pipefail
-          mkdir -p "$RUNNER_TEMP/raceatlas-results"
-          python ops/ci_selection.py --plan "$RUNNER_TEMP/raceatlas-selection.json"
-          python ops/ci_selection.py --run "$RUNNER_TEMP/raceatlas-selection.json" --shard e2e_accounts_2 --junit "$RUNNER_TEMP/raceatlas-results/e2e_accounts_2.xml"
-      - name: Stage only known synthetic browser screenshots on failure
-        if: failure()
-        shell: bash
-        run: |
-          set -euo pipefail
-          mkdir -p "$RUNNER_TEMP/raceatlas-results/screenshots"
-          for name in dialog-desktop reset-form-mobile account-reset account-mobile season-desktop season-mobile calendar-export-desktop security-mobile; do
-            source=".local-tools/accounts-ui-screenshots/$name.png"
-            if [[ -f "$source" && ! -L "$source" ]]; then
-              cp -- "$source" "$RUNNER_TEMP/raceatlas-results/screenshots/accounts-$name.png"
-            fi
-          done
-      - name: Upload e2e_accounts_2 failure evidence for one day
-        if: failure()
-        uses: actions/upload-artifact@v4
-        with:
-          name: e2e-accounts-2-results-${{ env.EXPECTED_SOURCE_SHA }}-${{ github.run_attempt }}
-          path: ${{ runner.temp }}/raceatlas-results
-          if-no-files-found: ignore
-          retention-days: 1
+          python ops/ci_selection.py --run "$RUNNER_TEMP/raceatlas-selection.json" --shard backend --junit "$RUNNER_TEMP/raceatlas-results/backend.xml"
 
   e2e-discovery:
     needs: [plan, static-frontend]
@@ -427,36 +184,10 @@ jobs:
           mkdir -p "$RUNNER_TEMP/raceatlas-results"
           python ops/ci_selection.py --plan "$RUNNER_TEMP/raceatlas-selection.json"
           python ops/ci_selection.py --run "$RUNNER_TEMP/raceatlas-selection.json" --shard e2e_discovery --junit "$RUNNER_TEMP/raceatlas-results/e2e_discovery.xml"
-      - name: Stage only known synthetic browser screenshots on failure
-        if: failure()
-        shell: bash
-        run: |
-          set -euo pipefail
-          mkdir -p "$RUNNER_TEMP/raceatlas-results/screenshots"
-          for name in desktop mobile mobile-details summit cluster-details dem-failure webgl-failure; do
-            source=".local-tools/lot5-screenshots/$name.png"
-            if [[ -f "$source" && ! -L "$source" ]]; then
-              cp -- "$source" "$RUNNER_TEMP/raceatlas-results/screenshots/$name.png"
-            fi
-          done
-          for name in desktop mobile day-details candidates; do
-            source=".local-tools/lot6-screenshots/$name.png"
-            if [[ -f "$source" && ! -L "$source" ]]; then
-              cp -- "$source" "$RUNNER_TEMP/raceatlas-results/screenshots/calendar-$name.png"
-            fi
-          done
-      - name: Upload e2e_discovery failure evidence for one day
-        if: failure()
-        uses: actions/upload-artifact@v4
-        with:
-          name: e2e-discovery-results-${{ env.EXPECTED_SOURCE_SHA }}-${{ github.run_attempt }}
-          path: ${{ runner.temp }}/raceatlas-results
-          if-no-files-found: ignore
-          retention-days: 1
 
   integrated:
     name: ${{ (github.event_name == 'pull_request' && github.event.pull_request.draft && !contains(github.event.pull_request.labels.*.name, 'ci:full')) && 'development' || 'integrated' }}
-    needs: [plan, static-frontend, backend-1, backend-2, e2e-accounts-1, e2e-accounts-2, e2e-discovery]
+    needs: [plan, static-frontend, backend, e2e-discovery]
     if: always()
     runs-on: ubuntu-24.04
     timeout-minutes: 5
@@ -465,92 +196,40 @@ jobs:
         with:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
           persist-credentials: false
-      - name: Recheck source and current PR head after validation
-        shell: bash
-        run: |
-          set -euo pipefail
-          cat > "$RUNNER_TEMP/raceatlas-check-source.sh" <<'BASH'
-          set -euo pipefail
-          actual="$(git rev-parse HEAD)"
-          if [[ "$actual" != "$EXPECTED_SOURCE_SHA" ]]; then
-            echo '::error::Checkout does not match the expected source SHA.'
-            exit 1
-          fi
-          if [[ -n "${PR_NUMBER:-}" ]]; then
-            observed="$(GIT_TERMINAL_PROMPT=0 git -c credential.helper= -c http.extraHeader= ls-remote --exit-code origin "refs/pull/$PR_NUMBER/head" | cut -f1)"
-            if [[ "$observed" != "$EXPECTED_SOURCE_SHA" ]]; then
-              echo '::error::PR head changed; this run cannot validate the current source.'
-              exit 1
-            fi
-          fi
-          printf 'Verified source: %s\n' "$actual"
-          BASH
-          bash "$RUNNER_TEMP/raceatlas-check-source.sh"
       - name: Verify required jobs and shards
         shell: bash
         env:
           VALIDATION_MODE: ${{ needs.plan.outputs.mode }}
           PLAN_RESULT: ${{ needs.plan.result }}
           STATIC_FRONTEND_RESULT: ${{ needs.static-frontend.result }}
-          BACKEND_1_RESULT: ${{ needs.backend-1.result }}
-          RUN_BACKEND_1: ${{ needs.plan.outputs.run_backend_1 }}
-          BACKEND_2_RESULT: ${{ needs.backend-2.result }}
-          RUN_BACKEND_2: ${{ needs.plan.outputs.run_backend_2 }}
-          E2E_ACCOUNTS_1_RESULT: ${{ needs.e2e-accounts-1.result }}
-          RUN_E2E_ACCOUNTS_1: ${{ needs.plan.outputs.run_e2e_accounts_1 }}
-          E2E_ACCOUNTS_2_RESULT: ${{ needs.e2e-accounts-2.result }}
-          RUN_E2E_ACCOUNTS_2: ${{ needs.plan.outputs.run_e2e_accounts_2 }}
+          BACKEND_RESULT: ${{ needs.backend.result }}
+          RUN_BACKEND: ${{ needs.plan.outputs.run_backend }}
           E2E_DISCOVERY_RESULT: ${{ needs.e2e-discovery.result }}
           RUN_E2E_DISCOVERY: ${{ needs.plan.outputs.run_e2e_discovery }}
         run: |
           set -euo pipefail
           if [[ "$PLAN_RESULT" != success || "$STATIC_FRONTEND_RESULT" != success ]]; then
-            echo "::error::Prerequisite job failed (plan=$PLAN_RESULT, static-frontend=$STATIC_FRONTEND_RESULT)."
+            echo "::error::Prerequisite job failed."
             exit 1
           fi
           check_shard() {
             local name="$1" result="$2" required="$3"
             if [[ "$result" == failure || "$result" == cancelled ]]; then
-              echo "::error::Shard $name did not pass (result=$result)."
+              echo "::error::Shard $name failed ($result)."
               exit 1
             fi
             if [[ "$required" == true || "$VALIDATION_MODE" == integrated ]]; then
               if [[ "$result" != success ]]; then
-                echo "::error::Required shard $name must succeed (got result=$result)."
+                echo "::error::Required shard $name must succeed ($result)."
                 exit 1
               fi
             fi
           }
-          check_shard backend-1 "$BACKEND_1_RESULT" "$RUN_BACKEND_1"
-          check_shard backend-2 "$BACKEND_2_RESULT" "$RUN_BACKEND_2"
-          check_shard e2e-accounts-1 "$E2E_ACCOUNTS_1_RESULT" "$RUN_E2E_ACCOUNTS_1"
-          check_shard e2e-accounts-2 "$E2E_ACCOUNTS_2_RESULT" "$RUN_E2E_ACCOUNTS_2"
+          check_shard backend "$BACKEND_RESULT" "$RUN_BACKEND"
           check_shard e2e-discovery "$E2E_DISCOVERY_RESULT" "$RUN_E2E_DISCOVERY"
-      - name: Summarize the exact source validation
+      - name: Summarize validation
         if: always()
         shell: bash
-        env:
-          VALIDATION_STATUS: ${{ job.status }}
-          VALIDATION_MODE: ${{ needs.plan.outputs.mode }}
-          BACKEND_MODE: ${{ needs.plan.outputs.backend }}
-          SELECTION_REASON: ${{ needs.plan.outputs.reason }}
-          PLAN_RESULT: ${{ needs.plan.result }}
-          STATIC_FRONTEND_RESULT: ${{ needs.static-frontend.result }}
-          BACKEND_1_RESULT: ${{ needs.backend-1.result }}
-          BACKEND_2_RESULT: ${{ needs.backend-2.result }}
-          E2E_ACCOUNTS_1_RESULT: ${{ needs.e2e-accounts-1.result }}
-          E2E_ACCOUNTS_2_RESULT: ${{ needs.e2e-accounts-2.result }}
-          E2E_DISCOVERY_RESULT: ${{ needs.e2e-discovery.result }}
         run: |
-          printf '## RaceAtlas validation\n\nSource SHA: %s\n\nResult: %s\n' "$EXPECTED_SOURCE_SHA" "$VALIDATION_STATUS" >> "$GITHUB_STEP_SUMMARY"
-          printf '\nMode: %s; backend: %s; reason: %s\n' \
-            "$VALIDATION_MODE" "$BACKEND_MODE" "$SELECTION_REASON" >> "$GITHUB_STEP_SUMMARY"
-          printf '\nJobs: plan=%s, static-frontend=%s, backend-1=%s, backend-2=%s, e2e-accounts-1=%s, e2e-accounts-2=%s, e2e-discovery=%s\n' \
-            "$PLAN_RESULT" "$STATIC_FRONTEND_RESULT" "$BACKEND_1_RESULT" "$BACKEND_2_RESULT" "$E2E_ACCOUNTS_1_RESULT" "$E2E_ACCOUNTS_2_RESULT" "$E2E_DISCOVERY_RESULT" >> "$GITHUB_STEP_SUMMARY"
-          if [[ "$VALIDATION_MODE" != integrated ]]; then
-            printf '\nDevelopment evidence only: a green run is NOT the merge gate.\n' >> "$GITHUB_STEP_SUMMARY"
-          fi
-          printf '\nRun: %s/%s/actions/runs/%s\n' "$GITHUB_SERVER_URL" "$GITHUB_REPOSITORY" "$GITHUB_RUN_ID" >> "$GITHUB_STEP_SUMMARY"
-          if [[ "$VALIDATION_STATUS" == failure ]]; then
-            echo "::error title=RaceAtlas validation failed::Inspect the failing job and synthetic artifacts for source $EXPECTED_SOURCE_SHA."
-          fi
+          printf '## RaceAtlas V2 validation\n\nSource SHA: %s\nMode: %s\n' \
+            "$EXPECTED_SOURCE_SHA" "${{ needs.plan.outputs.mode }}" >> "$GITHUB_STEP_SUMMARY"

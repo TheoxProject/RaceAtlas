@@ -1,3 +1,5 @@
+"""Alembic migration environment configured for local PostgreSQL and Neon."""
+
 from alembic import context
 from sqlalchemy import create_engine, pool
 

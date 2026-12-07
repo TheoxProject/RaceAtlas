@@ -1,0 +1,136 @@
+/**
+ * Full-viewport monthly calendar overlay displayed below the floating toolbar.
+ */
+.calendar-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: var(--z-overlay);
+  padding: 90px 20px 40px;
+  overflow: auto;
+  background: #f5f7fa;
+}
+
+.calendar-container {
+  max-width: 1240px;
+  margin: 0 auto;
+}
+
+.calendar-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 14px;
+}
+
+.calendar-header h2 {
+  margin: 0;
+  font-size: 22px;
+}
+
+.calendar-nav {
+  display: flex;
+  gap: 8px;
+}
+
+.calendar-grid {
+  width: 100%;
+  border-collapse: collapse;
+  table-layout: fixed;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  overflow: hidden;
+  box-shadow: var(--shadow-sm);
+}
+
+.calendar-grid th {
+  padding: 10px 8px;
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--ink-muted);
+  background: var(--surface-muted);
+  border-bottom: 1px solid var(--border);
+}
+
+.calendar-grid td {
+  vertical-align: top;
+  height: 118px;
+  padding: 7px;
+  border: 1px solid var(--border);
+}
+
+.calendar-grid td.outside-month {
+  background: #fafbfd;
+  opacity: 0.52;
+}
+
+.calendar-day-btn {
+  width: 100%;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 3px 5px;
+  margin-bottom: 6px;
+  background: transparent;
+  color: var(--ink);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.calendar-day-btn small {
+  font-size: 10px;
+  color: var(--orange-text);
+  font-weight: 700;
+}
+
+.calendar-chips {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.calendar-chip {
+  width: 100%;
+  text-align: left;
+  padding: 4px 7px;
+  border-radius: 6px;
+  background: var(--surface-muted);
+  color: var(--ink);
+  border-left: 3px solid var(--race-type-color, var(--orange));
+  font-size: 11px;
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.calendar-candidates {
+  margin-top: 14px;
+  padding: 12px 16px;
+  border-radius: var(--radius-md);
+  background: var(--warning-bg);
+  color: var(--warning-ink);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+@media (max-width: 760px) {
+  .calendar-overlay {
+    padding: 146px 10px 32px;
+  }
+
+  .calendar-grid td {
+    height: 84px;
+    padding: 4px;
+  }
+
+  .calendar-chip {
+    font-size: 10px;
+    padding: 3px 4px;
+  }
+}

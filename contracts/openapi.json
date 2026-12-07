@@ -1,161 +1,62 @@
 {
   "openapi": "3.1.0",
   "info": {
-    "title": "RaceAtlas catalogue — contrat de conception",
-    "version": "1.1.0",
-    "description": "API catalogue, carte et options de filtres. Les réponses catalogue restent au contrat 1.0.0."
+    "title": "RaceAtlas V2 Catalog API",
+    "version": "2.0.0",
+    "description": "API for discovering Auvergne-Rhone-Alpes cycling race starts and reference filter options."
   },
   "paths": {
-    "/api/v1/races": {
+    "/api/v1/catalog/options": {
       "get": {
-        "operationId": "getRacePage",
-        "parameters": [
-          {
-            "$ref": "#/components/parameters/Filter"
-          },
-          {
-            "$ref": "#/components/parameters/Limit"
-          },
-          {
-            "$ref": "#/components/parameters/Cursor"
-          }
-        ],
+        "operationId": "getCatalogOptions",
         "responses": {
           "200": {
-            "description": "Projection du catalogue filtré",
+            "description": "Reference categories, disciplines, race types, and AURA departments",
             "content": {
               "application/json": {
-                "schema": {
-                  "$ref": "./catalog.schema.json#/$defs/RacePage"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Filtre invalide",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "./catalog.schema.json#/$defs/Error"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Fiche inconnue",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "./catalog.schema.json#/$defs/Error"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "Curseur périmé",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "./catalog.schema.json#/$defs/Error"
-                }
-              }
-            }
-          },
-          "429": {
-            "description": "Limite atteinte",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "./catalog.schema.json#/$defs/Error"
-                }
+                "schema": { "$ref": "./catalog-options.schema.json" }
               }
             }
           },
           "503": {
-            "description": "Service indisponible",
+            "description": "Service unavailable",
             "content": {
               "application/json": {
-                "schema": {
-                  "$ref": "./catalog.schema.json#/$defs/Error"
-                }
+                "schema": { "$ref": "./catalog.schema.json#/$defs/Error" }
               }
             }
           }
         }
       }
     },
-    "/api/v1/map": {
+    "/api/v1/races": {
       "get": {
-        "operationId": "getMapPage",
+        "operationId": "listRaces",
         "parameters": [
-          {
-            "$ref": "#/components/parameters/Filter"
-          },
-          {
-            "$ref": "#/components/parameters/Limit"
-          },
-          {
-            "$ref": "#/components/parameters/Cursor"
-          }
+          { "$ref": "#/components/parameters/Filter" }
         ],
         "responses": {
           "200": {
-            "description": "Projection du catalogue filtré",
+            "description": "Filtered race starts matching the requested criteria",
             "content": {
               "application/json": {
-                "schema": {
-                  "$ref": "./catalog.schema.json#/$defs/MapPage"
-                }
+                "schema": { "$ref": "./catalog.schema.json#/$defs/RacePage" }
               }
             }
           },
           "400": {
-            "description": "Filtre invalide",
+            "description": "Invalid filter payload",
             "content": {
               "application/json": {
-                "schema": {
-                  "$ref": "./catalog.schema.json#/$defs/Error"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Fiche inconnue",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "./catalog.schema.json#/$defs/Error"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "Curseur périmé",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "./catalog.schema.json#/$defs/Error"
-                }
-              }
-            }
-          },
-          "429": {
-            "description": "Limite atteinte",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "./catalog.schema.json#/$defs/Error"
-                }
+                "schema": { "$ref": "./catalog.schema.json#/$defs/Error" }
               }
             }
           },
           "503": {
-            "description": "Service indisponible",
+            "description": "Service unavailable",
             "content": {
               "application/json": {
-                "schema": {
-                  "$ref": "./catalog.schema.json#/$defs/Error"
-                }
+                "schema": { "$ref": "./catalog.schema.json#/$defs/Error" }
               }
             }
           }
@@ -170,96 +71,31 @@
             "name": "race_id",
             "in": "path",
             "required": true,
-            "schema": {
-              "$ref": "./catalog.schema.json#/$defs/Id"
-            }
+            "schema": { "$ref": "./catalog.schema.json#/$defs/Id" }
           }
         ],
         "responses": {
           "200": {
-            "description": "Épreuve et restrictions",
+            "description": "Single race start detail",
             "content": {
               "application/json": {
-                "schema": {
-                  "$ref": "./catalog.schema.json#/$defs/Race"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Filtre invalide",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "./catalog.schema.json#/$defs/Error"
-                }
+                "schema": { "$ref": "./catalog.schema.json#/$defs/Race" }
               }
             }
           },
           "404": {
-            "description": "Fiche inconnue",
+            "description": "Race start not found",
             "content": {
               "application/json": {
-                "schema": {
-                  "$ref": "./catalog.schema.json#/$defs/Error"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "Curseur périmé",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "./catalog.schema.json#/$defs/Error"
-                }
-              }
-            }
-          },
-          "429": {
-            "description": "Limite atteinte",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "./catalog.schema.json#/$defs/Error"
-                }
+                "schema": { "$ref": "./catalog.schema.json#/$defs/Error" }
               }
             }
           },
           "503": {
-            "description": "Service indisponible",
+            "description": "Service unavailable",
             "content": {
               "application/json": {
-                "schema": {
-                  "$ref": "./catalog.schema.json#/$defs/Error"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/v1/catalog/options": {
-      "get": {
-        "operationId": "getCatalogOptions",
-        "responses": {
-          "200": {
-            "description": "Référentiel dynamique des catégories, indépendant de la sélection courante",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "./catalog-options.schema.json"
-                }
-              }
-            }
-          },
-          "503": {
-            "description": "Service indisponible",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "./catalog.schema.json#/$defs/Error"
-                }
+                "schema": { "$ref": "./catalog.schema.json#/$defs/Error" }
               }
             }
           }
@@ -272,30 +108,11 @@
       "Filter": {
         "name": "filter",
         "in": "query",
-        "required": true,
+        "required": false,
         "content": {
           "application/json": {
-            "schema": {
-              "$ref": "./catalog.schema.json#/$defs/Filter"
-            }
+            "schema": { "$ref": "./catalog.schema.json#/$defs/Filter" }
           }
-        }
-      },
-      "Limit": {
-        "name": "limit",
-        "in": "query",
-        "schema": {
-          "type": "integer",
-          "minimum": 1,
-          "maximum": 200,
-          "default": 100
-        }
-      },
-      "Cursor": {
-        "name": "cursor",
-        "in": "query",
-        "schema": {
-          "type": "string"
         }
       }
     }

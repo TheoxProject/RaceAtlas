@@ -1,133 +1,470 @@
-"""Explicit synthetic demonstration loader, not a provider import pipeline."""
+"""Idempotent realistic AURA multi-start demo dataset seeder for RaceAtlas V2."""
 
-import json
-from datetime import date, datetime
-from pathlib import Path
+from datetime import date, time
 
 from sqlalchemy import select
 
-from raceatlas.models import (
-    Category,
-    Commune,
-    Competition,
-    EligibilityRule,
-    EntryScope,
-    Race,
-    RaceType,
-    RuleCategory,
-    SourceRecord,
+from raceatlas.models import Category, Commune, Race, RaceCategory
+
+DEMO_CATEGORIES = (
+    ("elite", "Élite", 1),
+    ("open_1", "Open 1", 2),
+    ("open_2", "Open 2", 3),
+    ("open_3", "Open 3", 4),
+    ("access_1", "Access 1", 5),
+    ("access_2", "Access 2", 6),
+    ("access_3", "Access 3", 7),
+    ("access_4", "Access 4", 8),
+    ("u19", "U19", 9),
+    ("u17", "U17", 10),
+    ("u15", "U15", 11),
+    ("women", "Femmes", 12),
 )
 
-CATALOG = Path(__file__).resolve().parents[1] / "fixtures" / "catalog.v1.json"
+DEMO_COMMUNES = (
+    ("commune-thonon", "74281", "Thonon-les-Bains", "74", 6.4792, 46.3705),
+    ("commune-annecy", "74010", "Annecy", "74", 6.1294, 45.8992),
+    ("commune-chambery", "73065", "Chambéry", "73", 5.9178, 45.5646),
+    ("commune-albertville", "73011", "Albertville", "73", 6.3927, 45.6755),
+    ("commune-grenoble", "38185", "Grenoble", "38", 5.7245, 45.1885),
+    ("commune-villard", "38548", "Villard-de-Lans", "38", 5.5515, 45.0706),
+    ("commune-lyon", "69123", "Lyon", "69", 4.8357, 45.7640),
+    ("commune-vaulx", "69256", "Vaulx-en-Velin", "69", 4.9189, 45.7775),
+    ("commune-villefranche", "69264", "Villefranche-sur-Saône", "69", 4.7189, 45.9885),
+    ("commune-valence", "26362", "Valence", "26", 4.8924, 44.9334),
+    ("commune-bourg", "01053", "Bourg-en-Bresse", "01", 5.2258, 46.2052),
+    ("commune-clermont", "63113", "Clermont-Ferrand", "63", 3.0870, 45.7772),
+    ("commune-st-etienne", "42218", "Saint-Étienne", "42", 4.3872, 45.4397),
+    ("commune-privas", "07186", "Privas", "07", 4.5993, 44.7351),
+    ("commune-aubenas", "07019", "Aubenas", "07", 4.3894, 44.6202),
+    ("commune-le-puy", "43157", "Le Puy-en-Velay", "43", 3.8849, 45.0430),
+    ("commune-aurillac", "15014", "Aurillac", "15", 2.4457, 44.9267),
+    ("commune-vichy", "03310", "Vichy", "03", 3.4267, 46.1278),
+    ("commune-unlocated-74", None, "Commune à préciser (Haute-Savoie)", "74", None, None),
+)
+
+DEMO_RACES = (
+    # Grand Prix de la Ville de Thonon (3 same-day starts)
+    {
+        "id": "demo-thonon-access",
+        "name": "GP de Thonon — Départ Access",
+        "event_name": "Grand Prix de la Ville de Thonon",
+        "race_date": date(2026, 5, 16),
+        "start_time": time(9, 0),
+        "discipline": "road",
+        "race_type": "road_race",
+        "organizer": "UC Thonon",
+        "commune_id": "commune-thonon",
+        "status": "scheduled",
+        "categories": ["access_1", "access_2", "access_3", "access_4"],
+    },
+    {
+        "id": "demo-thonon-u17-women",
+        "name": "GP de Thonon — U17 & Femmes",
+        "event_name": "Grand Prix de la Ville de Thonon",
+        "race_date": date(2026, 5, 16),
+        "start_time": time(13, 15),
+        "discipline": "road",
+        "race_type": "road_race",
+        "organizer": "UC Thonon",
+        "commune_id": "commune-thonon",
+        "status": "scheduled",
+        "categories": ["u17", "women"],
+    },
+    {
+        "id": "demo-thonon-elite-open",
+        "name": "GP de Thonon — Élite & Open",
+        "event_name": "Grand Prix de la Ville de Thonon",
+        "race_date": date(2026, 5, 16),
+        "start_time": time(15, 0),
+        "discipline": "road",
+        "race_type": "road_race",
+        "organizer": "UC Thonon",
+        "commune_id": "commune-thonon",
+        "status": "scheduled",
+        "categories": ["elite", "open_1", "open_2", "open_3"],
+    },
+    # Journée Chrono & Route de Chambéry (2 same-day starts)
+    {
+        "id": "demo-chambery-clm",
+        "name": "Chrono du Bourget — Contre-la-montre",
+        "event_name": "Journée Chrono & Route de Chambéry",
+        "race_date": date(2026, 6, 7),
+        "start_time": time(9, 30),
+        "discipline": "road",
+        "race_type": "time_trial",
+        "organizer": "Chambéry Cyclisme Compétition",
+        "commune_id": "commune-chambery",
+        "status": "scheduled",
+        "categories": ["elite", "open_1", "open_2", "u19", "women"],
+    },
+    {
+        "id": "demo-chambery-route",
+        "name": "Boucles de Chambéry — Course en ligne",
+        "event_name": "Journée Chrono & Route de Chambéry",
+        "race_date": date(2026, 6, 7),
+        "start_time": time(14, 0),
+        "discipline": "road",
+        "race_type": "road_race",
+        "organizer": "Chambéry Cyclisme Compétition",
+        "commune_id": "commune-chambery",
+        "status": "scheduled",
+        "categories": ["open_2", "open_3", "access_1", "access_2"],
+    },
+    # Trophée VTT du Vercors (2 same-day starts)
+    {
+        "id": "demo-vercors-xco",
+        "name": "Trophée du Vercors — XCO Jeunes",
+        "event_name": "Trophée VTT du Vercors",
+        "race_date": date(2026, 6, 20),
+        "start_time": time(9, 0),
+        "discipline": "mtb",
+        "race_type": "xco",
+        "organizer": "Grenoble Métropole Cyclisme 38",
+        "commune_id": "commune-villard",
+        "status": "scheduled",
+        "categories": ["u15", "u17", "u19", "women"],
+    },
+    {
+        "id": "demo-vercors-enduro",
+        "name": "Trophée du Vercors — Enduro",
+        "event_name": "Trophée VTT du Vercors",
+        "race_date": date(2026, 6, 20),
+        "start_time": time(13, 30),
+        "discipline": "mtb",
+        "race_type": "enduro",
+        "organizer": "Grenoble Métropole Cyclisme 38",
+        "commune_id": "commune-villard",
+        "status": "scheduled",
+        "categories": ["open_1", "open_2", "open_3", "access_1", "access_2"],
+    },
+    # Grimpée du Semnoz (2 same-day starts)
+    {
+        "id": "demo-semnoz-adultes",
+        "name": "Grimpée du Semnoz — Scratch",
+        "event_name": "Grimpée d'Annecy — Semnoz",
+        "race_date": date(2026, 7, 12),
+        "start_time": time(8, 30),
+        "discipline": "road",
+        "race_type": "hill_climb",
+        "organizer": "Annecy Cyclisme Compétition",
+        "commune_id": "commune-annecy",
+        "status": "scheduled",
+        "categories": ["elite", "open_1", "open_2", "open_3", "access_1", "access_2"],
+    },
+    {
+        "id": "demo-semnoz-jeunes-femmes",
+        "name": "Grimpée du Semnoz — Femmes & U19",
+        "event_name": "Grimpée d'Annecy — Semnoz",
+        "race_date": date(2026, 7, 12),
+        "start_time": time(10, 30),
+        "discipline": "road",
+        "race_type": "hill_climb",
+        "organizer": "Annecy Cyclisme Compétition",
+        "commune_id": "commune-annecy",
+        "status": "scheduled",
+        "categories": ["u19", "women"],
+    },
+    # Cyclo-cross de Vaulx-en-Velin (3 same-day starts in Dec 2026)
+    {
+        "id": "demo-vaulx-cx-jeunes",
+        "name": "CX du Parc de Miribel — Jeunes",
+        "event_name": "Cyclo-cross de Vaulx-en-Velin",
+        "race_date": date(2026, 12, 13),
+        "start_time": time(11, 0),
+        "discipline": "cyclocross",
+        "race_type": "cyclocross",
+        "organizer": "VC Vaulx-en-Velin",
+        "commune_id": "commune-vaulx",
+        "status": "scheduled",
+        "categories": ["u15", "u17"],
+    },
+    {
+        "id": "demo-vaulx-cx-femmes-access",
+        "name": "CX du Parc de Miribel — Femmes & Access",
+        "event_name": "Cyclo-cross de Vaulx-en-Velin",
+        "race_date": date(2026, 12, 13),
+        "start_time": time(13, 15),
+        "discipline": "cyclocross",
+        "race_type": "cyclocross",
+        "organizer": "VC Vaulx-en-Velin",
+        "commune_id": "commune-vaulx",
+        "status": "scheduled",
+        "categories": ["women", "access_1", "access_2", "access_3", "access_4"],
+    },
+    {
+        "id": "demo-vaulx-cx-elite",
+        "name": "CX du Parc de Miribel — Élite, Open & U19",
+        "event_name": "Cyclo-cross de Vaulx-en-Velin",
+        "race_date": date(2026, 12, 13),
+        "start_time": time(15, 0),
+        "discipline": "cyclocross",
+        "race_type": "cyclocross",
+        "organizer": "VC Vaulx-en-Velin",
+        "commune_id": "commune-vaulx",
+        "status": "scheduled",
+        "categories": ["elite", "open_1", "open_2", "open_3", "u19"],
+    },
+    # Additional starts across the remaining AURA departments & disciplines
+    {
+        "id": "demo-lyon-track",
+        "name": "Soirée Piste de Lyon — Omnium",
+        "event_name": None,
+        "race_date": date(2026, 12, 19),
+        "start_time": time(18, 30),
+        "discipline": "track",
+        "race_type": "track",
+        "organizer": "Lyon Sprint Évolution",
+        "commune_id": "commune-lyon",
+        "status": "scheduled",
+        "categories": ["elite", "open_1", "open_2", "u19", "women"],
+    },
+    {
+        "id": "demo-villefranche-route",
+        "name": "Prix du Beaujolais",
+        "event_name": None,
+        "race_date": date(2026, 4, 18),
+        "start_time": time(14, 0),
+        "discipline": "road",
+        "race_type": "road_race",
+        "organizer": "VC Villefranche Beaujolais",
+        "commune_id": "commune-villefranche",
+        "status": "scheduled",
+        "categories": ["elite", "open_1", "open_2"],
+    },
+    {
+        "id": "demo-valence-gravel",
+        "name": "Drôme Gravel Classic",
+        "event_name": None,
+        "race_date": date(2026, 9, 19),
+        "start_time": time(8, 30),
+        "discipline": "gravel",
+        "race_type": "gravel_race",
+        "organizer": "VS Romanais Péageois",
+        "commune_id": "commune-valence",
+        "status": "scheduled",
+        "categories": ["open_1", "open_2", "open_3", "access_1", "access_2", "women"],
+    },
+    {
+        "id": "demo-bourg-crit",
+        "name": "Critérium de Bourg-en-Bresse",
+        "event_name": None,
+        "race_date": date(2026, 5, 24),
+        "start_time": time(15, 30),
+        "discipline": "road",
+        "race_type": "road_race",
+        "organizer": "Bourg-en-Bresse Ain Cyclisme",
+        "commune_id": "commune-bourg",
+        "status": "scheduled",
+        "categories": ["elite", "open_1"],
+    },
+    {
+        "id": "demo-clermont-xco",
+        "name": "Coupe d'Auvergne XCO — Puys",
+        "event_name": None,
+        "race_date": date(2026, 5, 3),
+        "start_time": time(10, 0),
+        "discipline": "mtb",
+        "race_type": "xco",
+        "organizer": "XC63",
+        "commune_id": "commune-clermont",
+        "status": "scheduled",
+        "categories": ["elite", "open_1", "open_2", "u19", "women"],
+    },
+    {
+        "id": "demo-st-etienne-route",
+        "name": "Grand Prix du Forez",
+        "event_name": None,
+        "race_date": date(2026, 8, 22),
+        "start_time": time(13, 30),
+        "discipline": "road",
+        "race_type": "road_race",
+        "organizer": "EC Saint-Étienne Loire",
+        "commune_id": "commune-st-etienne",
+        "status": "scheduled",
+        "categories": ["open_1", "open_2", "open_3", "u19"],
+    },
+    {
+        "id": "demo-privas-dh",
+        "name": "Descente des Monts d'Ardèche",
+        "event_name": None,
+        "race_date": date(2026, 7, 25),
+        "start_time": time(10, 0),
+        "discipline": "mtb",
+        "race_type": "downhill",
+        "organizer": "Vélo Club Privadois",
+        "commune_id": "commune-privas",
+        "status": "scheduled",
+        "categories": ["elite", "open_1", "open_2", "u19", "u17"],
+    },
+    {
+        "id": "demo-aubenas-route",
+        "name": "Ronde de l'Ardèche Méridionale",
+        "event_name": None,
+        "race_date": date(2026, 4, 25),
+        "start_time": time(14, 15),
+        "discipline": "road",
+        "race_type": "road_race",
+        "organizer": "UC Aubenas",
+        "commune_id": "commune-aubenas",
+        "status": "postponed",
+        "categories": ["open_2", "open_3", "access_1", "access_2", "access_3"],
+    },
+    {
+        "id": "demo-le-puy-gravel",
+        "name": "Gravel des Volcans du Velay",
+        "event_name": None,
+        "race_date": date(2026, 10, 4),
+        "start_time": time(9, 0),
+        "discipline": "gravel",
+        "race_type": "gravel_race",
+        "organizer": "UC Le Puy-en-Velay",
+        "commune_id": "commune-le-puy",
+        "status": "scheduled",
+        "categories": ["open_1", "open_2", "access_1", "access_2", "women"],
+    },
+    {
+        "id": "demo-aurillac-route",
+        "name": "Grand Prix du Cantal",
+        "event_name": None,
+        "race_date": date(2026, 6, 14),
+        "start_time": time(14, 0),
+        "discipline": "road",
+        "race_type": "road_race",
+        "organizer": "ACV Aurillac",
+        "commune_id": "commune-aurillac",
+        "status": "scheduled",
+        "categories": ["open_1", "open_2", "open_3", "access_1"],
+    },
+    {
+        "id": "demo-vichy-clm",
+        "name": "Chrono des Bords d'Allier",
+        "event_name": None,
+        "race_date": date(2026, 9, 6),
+        "start_time": time(9, 30),
+        "discipline": "road",
+        "race_type": "time_trial",
+        "organizer": "UV Vichy",
+        "commune_id": "commune-vichy",
+        "status": "scheduled",
+        "categories": ["access_1", "access_2", "access_3", "access_4", "women"],
+    },
+    {
+        "id": "demo-albertville-hill",
+        "name": "Montée de Bisanne",
+        "event_name": None,
+        "race_date": date(2026, 8, 9),
+        "start_time": time(9, 0),
+        "discipline": "road",
+        "race_type": "hill_climb",
+        "organizer": "UC Albertville",
+        "commune_id": "commune-albertville",
+        "status": "cancelled",
+        "categories": ["elite", "open_1", "open_2", "open_3", "u19"],
+    },
+    {
+        "id": "demo-grenoble-cx",
+        "name": "Cyclo-cross de l'Isère",
+        "event_name": None,
+        "race_date": date(2026, 12, 6),
+        "start_time": time(14, 30),
+        "discipline": "cyclocross",
+        "race_type": "cyclocross",
+        "organizer": "Grenoble Métropole Cyclisme 38",
+        "commune_id": "commune-grenoble",
+        "status": "scheduled",
+        "categories": ["elite", "open_1", "open_2", "open_3", "women"],
+    },
+    {
+        "id": "demo-unlocated-74",
+        "name": "Critérium du Chablais (lieu à confirmer)",
+        "event_name": None,
+        "race_date": date(2026, 12, 27),
+        "start_time": None,
+        "discipline": "road",
+        "race_type": "road_race",
+        "organizer": "Comité Haute-Savoie",
+        "commune_id": "commune-unlocated-74",
+        "status": "scheduled",
+        "categories": ["open_2", "open_3", "access_1"],
+    },
+    {
+        "id": "demo-annecy-cx-u17",
+        "name": "Cyclo-cross des Marquisats — U17 & U19",
+        "event_name": "Cyclo-cross d'Annecy",
+        "race_date": date(2026, 12, 20),
+        "start_time": time(11, 30),
+        "discipline": "cyclocross",
+        "race_type": "cyclocross",
+        "organizer": "Annecy Cyclisme Compétition",
+        "commune_id": "commune-annecy",
+        "status": "scheduled",
+        "categories": ["u17", "u19", "women"],
+    },
+    {
+        "id": "demo-annecy-cx-elite",
+        "name": "Cyclo-cross des Marquisats — Élite & Open",
+        "event_name": "Cyclo-cross d'Annecy",
+        "race_date": date(2026, 12, 20),
+        "start_time": time(14, 30),
+        "discipline": "cyclocross",
+        "race_type": "cyclocross",
+        "organizer": "Annecy Cyclisme Compétition",
+        "commune_id": "commune-annecy",
+        "status": "scheduled",
+        "categories": ["elite", "open_1", "open_2", "open_3"],
+    },
+)
 
 
-def seed_synthetic(session):
-    catalog = json.loads(CATALOG.read_text(encoding="utf-8"))
-    assert catalog["synthetic"] is True
-    # Add-only demonstration seed: repeat runs never overwrite a developer's edits.
-    for category in catalog["categories"]:
-        if session.get(Category, category["code"]) is None:
-            session.add(Category(**category))
-    session.flush()
-    added = 0
-    for item in catalog["races"]:
-        if session.get(Race, item["id"]) is not None:
-            continue
-        parent = item["competition_id"]
-        if parent and session.get(Competition, parent) is None:
-            session.add(
-                Competition(
-                    id=parent,
-                    name="Manifestation synthétique",
-                    grouping_evidence="fixtures/catalog.v1.json",
-                )
-            )
-            session.flush()
-        location = item["location"]
-        if location and session.get(Commune, location["commune_id"]) is None:
-            coordinates = location["coordinates"]
+def seed_demo(session) -> int:
+    """Idempotently populate AURA communes, standard categories, and demo race starts."""
+    existing_categories = {c.code: c for c in session.scalars(select(Category)).all()}
+    for code, label, sort_order in DEMO_CATEGORIES:
+        if code not in existing_categories:
+            session.add(Category(code=code, label=label, sort_order=sort_order))
+        else:
+            existing_categories[code].label = label
+            existing_categories[code].sort_order = sort_order
+
+    existing_communes = set(session.scalars(select(Commune.id)).all())
+    for cid, insee_code, name, department, longitude, latitude in DEMO_COMMUNES:
+        if cid not in existing_communes:
             session.add(
                 Commune(
-                    id=location["commune_id"],
-                    insee_code=location["insee_code"],
-                    name=location["commune_name"],
-                    department=location["department"],
-                    longitude=coordinates[0] if coordinates else None,
-                    latitude=coordinates[1] if coordinates else None,
-                    precision=location["precision"],
-                    provenance=location["provenance"],
-                    geocoded_at=(
-                        datetime.fromisoformat(location["geocoded_at"])
-                        if location["geocoded_at"]
-                        else None
-                    ),
+                    id=cid,
+                    insee_code=insee_code,
+                    name=name,
+                    department=department,
+                    longitude=longitude,
+                    latitude=latitude,
                 )
             )
-            session.flush()
-        fields = {
-            key: item[key]
-            for key in (
-                "id",
-                "competition_id",
-                "name",
-                "discipline",
-                "organizer",
-                "department",
-                "status",
-                "source_presence",
-                "revision",
-            )
-        }
+
+    session.flush()
+
+    existing_races = set(session.scalars(select(Race.id)).all())
+    added = 0
+    for spec in DEMO_RACES:
+        if spec["id"] in existing_races:
+            continue
         race = Race(
-            **fields,
-            commune_id=location["commune_id"] if location else None,
-            start_date=date.fromisoformat(item["start_date"]),
-            end_date=date.fromisoformat(item["end_date"]),
+            id=spec["id"],
+            name=spec["name"],
+            event_name=spec["event_name"],
+            race_date=spec["race_date"],
+            start_time=spec["start_time"],
+            discipline=spec["discipline"],
+            race_type=spec["race_type"],
+            organizer=spec["organizer"],
+            commune_id=spec["commune_id"],
+            status=spec["status"],
+            source_url=None,
+            category_links=[
+                RaceCategory(race_id=spec["id"], category_code=code) for code in spec["categories"]
+            ],
         )
-        race.types = [RaceType(code=code) for code in item["types"]]
-        source = item["source"].copy()
-        source["checked_at"] = datetime.fromisoformat(source["checked_at"])
-        race.source = SourceRecord(**source)
-        for position, entry in enumerate(item["entry_scopes"]):
-            scope = EntryScope(
-                **{
-                    key: entry[key]
-                    for key in (
-                        "id",
-                        "kind",
-                        "source_list_id",
-                        "identity_status",
-                        "eligibility_status",
-                        "raw_label",
-                    )
-                },
-                position=position,
-            )
-            for index, definition in enumerate(entry["rules"]):
-                rule = EligibilityRule(
-                    id=definition["id"],
-                    position=index,
-                    raw_label=definition["raw_label"],
-                    evidence_id=definition["evidence_id"],
-                    **definition["restrictions"],
-                )
-                rule.categories = [
-                    RuleCategory(category_code=code, position=i)
-                    for i, code in enumerate(definition["category_codes"])
-                ]
-                scope.rules.append(rule)
-            race.scopes.append(scope)
         session.add(race)
-        session.flush()
         added += 1
+
     return added
-
-
-def demo_id(session):
-    return session.scalar(
-        select(Race.id)
-        .join(SourceRecord)
-        .where(SourceRecord.provider == "synthetic")
-        .order_by(Race.id)
-        .limit(1)
-    )

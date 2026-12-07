@@ -1,0 +1,272 @@
+/**
+ * Floating top navigation bar, filter pills, and popover panels over the map.
+ */
+.floating-toolbar {
+  position: fixed;
+  top: 14px;
+  left: 14px;
+  right: 14px;
+  z-index: var(--z-toolbar);
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  padding: 10px 14px;
+  background: var(--surface-glass);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  border: 1px solid rgba(255, 255, 255, 0.72);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-md);
+}
+
+.brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 20px;
+  font-weight: 850;
+  letter-spacing: -0.05em;
+  text-decoration: none;
+  margin-right: 4px;
+  flex-shrink: 0;
+}
+
+.brand-accent {
+  color: var(--orange-hover);
+}
+
+.brand-mark {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 8px;
+  background: var(--navy);
+  color: var(--orange);
+  font-size: 19px;
+  letter-spacing: 0;
+}
+
+.toolbar-search {
+  flex: 1 1 200px;
+  max-width: 280px;
+}
+
+.toolbar-search input {
+  min-height: 36px;
+  padding: 7px 12px;
+  font-size: 13px;
+  background: var(--surface-muted);
+  border-color: var(--border);
+  border-radius: var(--radius-pill);
+}
+
+.toolbar-pills {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.filter-popover-anchor {
+  position: relative;
+}
+
+.filter-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 8px 13px;
+  border-radius: var(--radius-pill);
+  background: var(--surface);
+  color: var(--ink);
+  border: 1px solid var(--border);
+  font-size: 12px;
+  font-weight: 650;
+  white-space: nowrap;
+}
+
+.filter-pill[aria-expanded='true'],
+.filter-pill.is-active {
+  background: var(--navy);
+  color: #fff;
+  border-color: var(--navy);
+}
+
+.filter-pill-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: var(--radius-pill);
+  background: var(--orange);
+  color: var(--navy);
+  font-size: 10px;
+  font-weight: 800;
+}
+
+.filter-popover {
+  position: absolute;
+  top: calc(100% + 10px);
+  left: 0;
+  z-index: var(--z-popover);
+  width: min(350px, calc(100vw - 28px));
+  max-height: min(72dvh, 520px);
+  overflow: auto;
+  padding: 16px;
+  background: var(--surface-glass-strong);
+  backdrop-filter: blur(16px);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-lg);
+}
+
+.popover-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 12px;
+}
+
+.popover-header h3 {
+  margin: 0;
+  font-size: 14px;
+}
+
+.toolbar-right {
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.count-pill {
+  font-size: 12px;
+  color: var(--ink-muted);
+  white-space: nowrap;
+}
+
+.count-pill strong {
+  color: var(--ink);
+  font-size: 14px;
+}
+
+.reset-pill {
+  background: var(--orange-tint);
+  color: var(--orange-text);
+  border-radius: var(--radius-pill);
+  padding: 7px 11px;
+  font-size: 11px;
+}
+
+.check-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 9px 10px;
+}
+
+.check-option {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+  line-height: 1.3;
+  cursor: pointer;
+}
+
+.popover-section {
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px solid var(--border);
+}
+
+.popover-section h4 {
+  font-size: 12px;
+  margin-bottom: 8px;
+}
+
+.period-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  margin-top: 12px;
+}
+
+.period-grid label {
+  display: block;
+  font-size: 11px;
+  color: var(--ink-muted);
+  font-weight: 600;
+}
+
+.period-grid input,
+.period-grid select {
+  margin-top: 5px;
+}
+
+.period-steppers {
+  display: flex;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.period-steppers button {
+  flex: 1;
+}
+
+.coordinate-form {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.coordinate-form label {
+  font-size: 11px;
+  color: var(--ink-muted);
+}
+
+.coordinate-form input {
+  margin-top: 4px;
+}
+
+.coordinate-form button {
+  grid-column: 1 / -1;
+}
+
+@media (max-width: 960px) {
+  .toolbar-right {
+    margin-left: 0;
+    width: 100%;
+    justify-content: space-between;
+  }
+}
+
+@media (max-width: 640px) {
+  .floating-toolbar {
+    top: 10px;
+    left: 10px;
+    right: 10px;
+    padding: 9px 11px;
+    gap: 8px;
+  }
+
+  .toolbar-search {
+    max-width: none;
+    flex-basis: 100%;
+  }
+
+  .filter-popover {
+    position: fixed;
+    left: 10px;
+    right: 10px;
+    top: auto;
+    bottom: 10px;
+    width: auto;
+    max-height: 70dvh;
+  }
+}
