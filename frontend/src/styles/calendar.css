@@ -119,9 +119,15 @@
   flex-wrap: wrap;
 }
 
-@media (max-width: 760px) {
+@media (max-width: 1080px) {
   .calendar-overlay {
-    padding: 148px 10px 32px;
+    padding: 152px 16px 36px;
+  }
+}
+
+@media (max-width: 767px) {
+  .calendar-overlay {
+    padding: 186px 10px 32px;
   }
 
   .calendar-grid td {

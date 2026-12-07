@@ -469,6 +469,25 @@
   }
 }
 
+@media (min-width: 768px) and (max-width: 1080px) {
+  .filter-sidebar {
+    position: fixed;
+    top: 14px;
+    left: 14px;
+    z-index: var(--z-drawer);
+    max-height: calc(100dvh - 102px);
+  }
+
+  .hud-center {
+    position: fixed;
+    top: 76px;
+    right: 14px;
+    width: min(440px, calc(100vw - 344px));
+    min-width: 0;
+    margin: 0;
+  }
+}
+
 @media (max-width: 767px) {
   .atlas-hud {
     top: 10px;
@@ -478,17 +497,27 @@
   }
 
   .filter-collapsed-pill {
-    padding: 6px 8px 6px 10px;
-    gap: 7px;
-  }
-
-  .filter-collapsed-pill .brand {
-    font-size: 16px;
+    padding: 5px 7px;
+    gap: 6px;
   }
 
   .hud-view-card {
     padding: 5px 6px;
     gap: 5px;
+  }
+
+  .hud-view-card .segmented button {
+    padding: 6px 8px;
+    font-size: 11px;
+  }
+
+  .hud-list-btn {
+    padding: 6px 9px;
+    font-size: 11px;
+  }
+
+  .hud-center {
+    min-width: 0;
   }
 
   .period-slider-bar {
@@ -522,5 +551,11 @@
     border-radius: var(--radius-md);
     font-size: 13px;
     font-weight: 700;
+  }
+}
+
+@media (max-width: 640px) {
+  .filter-collapsed-pill .brand > span:last-child {
+    display: none;
   }
 }
