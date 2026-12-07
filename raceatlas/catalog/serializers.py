@@ -43,7 +43,8 @@ def serialize_options(categories) -> dict:
         "disciplines": [{"code": code, "label": label} for code, label in DISCIPLINES.items()],
         "race_types": [
             {"code": code, "discipline": discipline, "label": label}
-            for code, (discipline, label) in RACE_TYPES.items()
+            for code, (disciplines, label) in RACE_TYPES.items()
+            for discipline in disciplines
         ],
         "departments": [{"code": code, "name": name} for code, name in AURA_DEPARTMENTS.items()],
     }

@@ -11,15 +11,18 @@ export const SPORTS = {
 };
 
 export const TYPES = {
-  road_race: ['road', 'Course en ligne'],
-  time_trial: ['road', 'Contre-la-montre'],
-  hill_climb: ['road', 'Grimpée'],
-  track: ['track', 'Piste'],
-  gravel_race: ['gravel', 'Gravel'],
-  xco: ['mtb', 'Cross-country'],
-  enduro: ['mtb', 'Enduro'],
-  downhill: ['mtb', 'Descente'],
-  cyclocross: ['cyclocross', 'Cyclo-cross'],
+  road_race: [['road'], 'Course en ligne'],
+  time_trial: [['road'], 'Contre-la-montre'],
+  hill_climb: [['road'], 'Grimpée'],
+  cyclosportive: [['road', 'gravel'], 'Cyclosportive'],
+  randonnee: [['road', 'gravel', 'mtb'], 'Randonnée'],
+  cycling_school: [['road', 'track', 'cyclocross', 'mtb'], 'École de cyclisme'],
+  track: [['track'], 'Piste'],
+  gravel_race: [['gravel'], 'Gravel'],
+  xco: [['mtb'], 'Cross-country'],
+  enduro: [['mtb'], 'Enduro'],
+  downhill: [['mtb'], 'Descente'],
+  cyclocross: [['cyclocross'], 'Cyclo-cross'],
 };
 
 export const DEPARTMENTS = {

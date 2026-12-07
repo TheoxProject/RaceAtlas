@@ -13,7 +13,7 @@ export function DisciplineFilter({ value, onChange }) {
     onChange({
       ...value,
       disciplines: next,
-      types: types.filter(type => next.includes(TYPES[type][0])),
+      types: types.filter(type => TYPES[type]?.[0].some(discipline => next.includes(discipline))),
     });
   };
 
@@ -42,8 +42,8 @@ export function DisciplineFilter({ value, onChange }) {
       {Object.entries(SPORTS)
         .filter(([code]) => disciplines.includes(code))
         .map(([sport, label]) => {
-          const sportTypes = Object.entries(TYPES).filter(
-            ([, [discipline]]) => discipline === sport,
+          const sportTypes = Object.entries(TYPES).filter(([, [disciplinesList]]) =>
+            disciplinesList.includes(sport),
           );
           if (sportTypes.length <= 1) return null;
           return (

@@ -85,7 +85,40 @@ def test_race_discipline_type_constraint_and_category_cascade(session):
         session.flush()
     session.rollback()
 
+    session.add(
+        Race(
+            id="bad-track-cyclo",
+            name="Invalid track race",
+            race_date=date(2026, 5, 10),
+            discipline="track",
+            race_type="cyclosportive",
+            commune_id="c-test",
+            status="scheduled",
+        )
+    )
+    with pytest.raises(IntegrityError):
+        session.flush()
+    session.rollback()
+
     session.add_all([commune, cat])
+    for race_id, disc, rtype in (
+        ("ok-cx-ec", "cyclocross", "cycling_school"),
+        ("ok-road-cyclo", "road", "cyclosportive"),
+        ("ok-mtb-rando", "mtb", "randonnee"),
+    ):
+        session.add(
+            Race(
+                id=race_id,
+                name=f"Valid {rtype}",
+                race_date=date(2026, 5, 10),
+                discipline=disc,
+                race_type=rtype,
+                commune_id="c-test",
+                status="scheduled",
+            )
+        )
+    session.flush()
+
     race = Race(
         id="ok-race",
         name="Valid race",

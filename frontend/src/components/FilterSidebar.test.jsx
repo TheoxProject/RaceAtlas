@@ -35,6 +35,9 @@ describe('FilterSidebar', () => {
 
     expect(screen.getByPlaceholderText('Course, commune ou club…')).toBeTruthy();
     expect(screen.getByLabelText('Route')).toBeTruthy();
+    expect(screen.getByLabelText('Cyclosportive')).toBeTruthy();
+    expect(screen.getByLabelText('Randonnée')).toBeTruthy();
+    expect(screen.getByLabelText('École de cyclisme')).toBeTruthy();
     expect(screen.queryByLabelText('Élite')).toBeNull();
 
     fireEvent.click(screen.getByRole('button', { name: /Catégories/i }));

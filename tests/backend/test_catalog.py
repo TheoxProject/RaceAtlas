@@ -19,6 +19,9 @@ def test_catalog_options_contract(seeded, client):
     assert [c["code"] for c in data["categories"][:3]] == ["elite", "open_1", "open_2"]
     assert len(data["departments"]) == 12
     assert any(rt["code"] == "time_trial" for rt in data["race_types"])
+    assert any(rt["code"] == "cyclosportive" for rt in data["race_types"])
+    assert any(rt["code"] == "cycling_school" for rt in data["race_types"])
+    assert any(rt["code"] == "randonnee" for rt in data["race_types"])
 
 
 def test_same_day_starts_sorted_chronologically_and_grouped_by_event(seeded, client):
@@ -101,6 +104,18 @@ def test_accent_insensitive_search_and_discipline_filters(seeded, client):
         "demo-chambery-clm",
         "demo-vichy-clm",
     }
+
+    for rtype, expected_id in (
+        ("cyclosportive", "demo-aubenas-cyclo"),
+        ("cycling_school", "demo-bourg-ec"),
+        ("randonnee", "demo-grenoble-rando"),
+    ):
+        resp = request_races(
+            client,
+            {"from": "2026-01-01", "to": "2026-12-31", "types": [rtype]},
+        )
+        assert resp.status_code == 200
+        assert {item["id"] for item in resp.get_json()["items"]} == {expected_id}
 
 
 def test_radius_excludes_unlocated_from_total_while_exposing_candidates(seeded, client):

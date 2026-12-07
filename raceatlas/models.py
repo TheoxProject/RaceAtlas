@@ -77,11 +77,14 @@ class Race(Base):
             name="discipline",
         ),
         CheckConstraint(
-            "(discipline = 'road' AND race_type IN ('road_race','time_trial','hill_climb')) OR "
-            "(discipline = 'track' AND race_type = 'track') OR "
-            "(discipline = 'gravel' AND race_type = 'gravel_race') OR "
-            "(discipline = 'mtb' AND race_type IN ('xco','enduro','downhill')) OR "
-            "(discipline = 'cyclocross' AND race_type = 'cyclocross')",
+            "(discipline = 'road' AND race_type IN ('road_race','time_trial','hill_climb',"
+            "'cyclosportive','cycling_school','randonnee')) OR "
+            "(discipline = 'track' AND race_type IN ('track','cycling_school')) OR "
+            "(discipline = 'gravel' AND race_type IN "
+            "('gravel_race','cyclosportive','randonnee')) OR "
+            "(discipline = 'mtb' AND race_type IN ('xco','enduro','downhill',"
+            "'cycling_school','randonnee')) OR "
+            "(discipline = 'cyclocross' AND race_type IN ('cyclocross','cycling_school'))",
             name="discipline_type",
         ),
         CheckConstraint(

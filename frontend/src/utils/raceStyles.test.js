@@ -11,6 +11,18 @@ describe('raceStyles and mapGroups', () => {
     const style = raceStyle(clm);
     expect(style.key).toBe('time_trial');
     expect(raceStyleLabel(clm, style)).toBe('Route · Contre-la-montre');
+
+    const cyclo = { discipline: 'road', race_type: 'cyclosportive' };
+    expect(raceStyle(cyclo).key).toBe('cyclosportive');
+    expect(raceStyleLabel(cyclo)).toBe('Route · Cyclosportive');
+
+    const rando = { discipline: 'mtb', race_type: 'randonnee' };
+    expect(raceStyle(rando).key).toBe('randonnee');
+    expect(raceStyleLabel(rando)).toBe('VTT · Randonnée');
+
+    const school = { discipline: 'cyclocross', race_type: 'cycling_school' };
+    expect(raceStyle(school).key).toBe('cycling_school');
+    expect(raceStyleLabel(school)).toBe('Cyclo-cross · École de cyclisme');
   });
 
   it('groups same-commune starts and marks mixed types as neutral', () => {
