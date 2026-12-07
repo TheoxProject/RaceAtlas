@@ -7,7 +7,9 @@ import time
 import zlib
 
 STYLE_URL = "https://tiles.openfreemap.org/styles/liberty"
+POSITRON_STYLE_URL = "https://tiles.openfreemap.org/styles/positron"
 DEM_URL = "https://tiles.mapterhorn.com/tilejson.json"
+IGN_WMTS_URL = "https://data.geopf.fr/wmts**"
 
 
 def set_civil_date(page, value):
@@ -60,7 +62,7 @@ def terrain_png():
     )
 
 
-def offline_style():
+def offline_style(*, background="#e7eddf", line_color="#b6c6ac"):
     lines = []
     for index in range(22):
         lines.append(
@@ -85,19 +87,37 @@ def offline_style():
             }
         },
         "layers": [
-            {"id": "background", "type": "background", "paint": {"background-color": "#e7eddf"}},
+            {"id": "background", "type": "background", "paint": {"background-color": background}},
             {
                 "id": "contours",
                 "type": "line",
                 "source": "synthetic-contours",
-                "paint": {"line-color": "#b6c6ac", "line-width": 1.1},
+                "paint": {"line-color": line_color, "line-width": 1.1},
             },
         ],
     }
 
 
+def pixel_png():
+    def chunk(kind, payload):
+        return (
+            struct.pack(">I", len(payload))
+            + kind
+            + payload
+            + struct.pack(">I", zlib.crc32(kind + payload))
+        )
+
+    return (
+        b"\x89PNG\r\n\x1a\n"
+        + chunk(b"IHDR", struct.pack(">IIBBBBB", 1, 1, 8, 6, 0, 0, 0))
+        + chunk(b"IDAT", zlib.compress(b"\x00\x3b\x5d\x4a\xff"))
+        + chunk(b"IEND", b"")
+    )
+
+
 def intercept_map(page, *, dem_failure=False, base_failure=False, base_pending=False):
     style = offline_style()
+    positron_style = offline_style(background="#f3f5f8", line_color="#cfd7e3")
     pending = []
     if base_failure or base_pending:
         style["sources"]["missing-base"] = {
@@ -113,6 +133,12 @@ def intercept_map(page, *, dem_failure=False, base_failure=False, base_pending=F
             else lambda route: route.fulfill(status=503, body="offline"),
         )
     page.route(STYLE_URL, lambda route: route.fulfill(json=style))
+    page.route(POSITRON_STYLE_URL, lambda route: route.fulfill(json=positron_style))
+    wmts_tile = pixel_png()
+    page.route(
+        IGN_WMTS_URL,
+        lambda route: route.fulfill(body=wmts_tile, content_type="image/png"),
+    )
     page.route(
         DEM_URL,
         lambda route: route.fulfill(status=503, body="offline")

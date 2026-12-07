@@ -17,8 +17,8 @@ Application web de découverte de courses cyclistes sur les 12 départements d'A
   - `serve.py` : lanceur production Waitress avec contrôle TLS `sslmode=verify-full`.
   - `catalog/` : `constants.py`, `validation.py`, `queries.py`, `serializers.py`.
 - `frontend/src/` :
-  - `api/` (`client.js`), `hooks/` (`useCatalog.js`, `useClickOutside.js`), `utils/` (`constants.js`, `dates.js`, `calendar.js`, `raceStyles.js`, `mapGroups.js`).
-  - `components/` : `FloatingToolbar.jsx`, `FilterPopover.jsx`, `PeriodFilter.jsx`, `DisciplineFilter.jsx`, `CategoryFilter.jsx`, `GeographyFilter.jsx`, `MapView.jsx`, `MapControls.jsx`, `RaceTypeLegend.jsx`, `CalendarView.jsx`, `RaceDrawer.jsx`, `RaceDetail.jsx`.
+  - `api/` (`client.js`), `hooks/` (`useCatalog.js`, `useClickOutside.js`), `utils/` (`constants.js`, `dates.js`, `calendar.js`, `raceStyles.js`, `mapGroups.js`, `mapStyles.js`).
+  - `components/` : `FilterSidebar.jsx`, `PeriodSlider.jsx`, `MapTypeSwitcher.jsx`, `DisciplineFilter.jsx`, `CategoryFilter.jsx`, `GeographyFilter.jsx`, `MapView.jsx`, `MapControls.jsx`, `RaceTypeLegend.jsx`, `CalendarView.jsx`, `RaceDrawer.jsx`, `RaceDetail.jsx`.
   - `styles/` : CSS natif modulaire (`tokens.css`, `base.css`, `toolbar.css`, `map.css`, `drawer.css`, `calendar.css`).
 - `migrations/` : révision initiale V2 (`0001_v2_race_starts_schema.py`) créant `catalog_normalize` et les 4 tables.
 - `contracts/` & `tests/` : `openapi.json`, `catalog.schema.json`, `catalog-options.schema.json`, tests contrats Node et tests Pytest / Playwright.

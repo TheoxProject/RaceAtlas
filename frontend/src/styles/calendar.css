@@ -5,7 +5,7 @@
   position: fixed;
   inset: 0;
   z-index: var(--z-overlay);
-  padding: 90px 20px 40px;
+  padding: 104px 20px 40px;
   overflow: auto;
   background: #f5f7fa;
 }
@@ -119,9 +119,15 @@
   flex-wrap: wrap;
 }
 
-@media (max-width: 760px) {
+@media (max-width: 1080px) {
   .calendar-overlay {
-    padding: 146px 10px 32px;
+    padding: 152px 16px 36px;
+  }
+}
+
+@media (max-width: 767px) {
+  .calendar-overlay {
+    padding: 186px 10px 32px;
   }
 
   .calendar-grid td {

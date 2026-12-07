@@ -8,6 +8,7 @@ import {
   formatTime,
   initialPeriod,
   periodRange,
+  stepPeriod,
   weeksInYear,
 } from './dates.js';
 
@@ -31,5 +32,23 @@ describe('dates utilities', () => {
     expect(formatDate('2026-05-16')).toContain('2026');
     expect(formatTime('09:00')).toBe('09h00');
     expect(formatTime(null)).toBe('Horaire à préciser');
+  });
+
+  it('steps year, month, and ISO week across year boundaries', () => {
+    const dec = { year: 2026, month: 12, day: 1, isoYear: 2026, week: 49, mode: 'month' };
+    const jan = stepPeriod(dec, 1);
+    expect(jan.year).toBe(2027);
+    expect(jan.month).toBe(1);
+    expect(stepPeriod(jan, -1)).toMatchObject({ year: 2026, month: 12 });
+
+    const lastWeek2026 = { year: 2026, month: 12, day: 28, isoYear: 2026, week: 53, mode: 'week' };
+    const firstWeek2027 = stepPeriod(lastWeek2026, 1);
+    expect(firstWeek2027.isoYear).toBe(2027);
+    expect(firstWeek2027.week).toBe(1);
+    expect(stepPeriod(firstWeek2027, -1)).toMatchObject({ isoYear: 2026, week: 53 });
+
+    const yearMode = { year: 2026, month: 5, day: 1, isoYear: 2026, week: 18, mode: 'year' };
+    expect(stepPeriod(yearMode, 1).year).toBe(2027);
+    expect(stepPeriod(yearMode, -1).year).toBe(2025);
   });
 });
