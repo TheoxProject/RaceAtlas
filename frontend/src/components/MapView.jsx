@@ -10,6 +10,7 @@ import { neutralStyle, raceStyles } from '../utils/raceStyles.js';
 
 const DEM_URL = 'https://tiles.mapterhorn.com/tilejson.json';
 const EMPTY_COLLECTION = { type: 'FeatureCollection', features: [] };
+const EMPTY_SAVED_IDS = new Set();
 const POINT_STYLE_EXPR = [
   'case',
   ['==', ['get', 'style_min'], ['get', 'style_max']],
@@ -19,6 +20,7 @@ const POINT_STYLE_EXPR = [
 
 export function MapView({
   races,
+  savedIds = EMPTY_SAVED_IDS,
   mode,
   setMode,
   basemap = DEFAULT_BASEMAP,
@@ -37,7 +39,15 @@ export function MapView({
   const [ready, setReady] = useState(false);
 
   useEffect(() => {
-    latestRef.current = { onSelectCommune, chooseCenter, onPickCenter, visible, races, mode };
+    latestRef.current = {
+      onSelectCommune,
+      chooseCenter,
+      onPickCenter,
+      visible,
+      races,
+      savedIds,
+      mode,
+    };
   });
 
   useEffect(() => {
@@ -139,6 +149,7 @@ export function MapView({
             .map(({ key, properties, feature, style }) => [
               key,
               properties.race_count,
+              properties.saved_count || 0,
               properties.race_ids,
               feature.geometry.coordinates,
               style.id,
@@ -152,19 +163,27 @@ export function MapView({
         markers = [];
 
         for (const { feature, properties, ids, style } of visibleFeatures) {
+          const hasSaved = Number(properties.saved_count || 0) > 0;
           const button = document.createElement('button');
           button.type = 'button';
-          button.className = properties.cluster ? 'race-marker cluster-marker' : 'race-marker';
+          button.className = [
+            'race-marker',
+            properties.cluster ? 'cluster-marker' : '',
+            hasSaved ? 'has-saved' : '',
+          ]
+            .filter(Boolean)
+            .join(' ');
           button.textContent = properties.race_count;
           button.style.setProperty('--race-type-color', style.color);
-          button.title = properties.cluster
+          const baseTitle = properties.cluster
             ? `${properties.race_count} départs regroupés`
             : `${properties.commune_name} · ${style.label}`;
+          button.title = hasSaved ? `${baseTitle} · Dans Ma saison` : baseTitle;
           button.setAttribute(
             'aria-label',
             properties.cluster
               ? `${properties.race_count} départs regroupés, agrandir`
-              : `${properties.race_count} départ${properties.race_count > 1 ? 's' : ''} à ${properties.commune_name}`,
+              : `${properties.race_count} départ${properties.race_count > 1 ? 's' : ''} à ${properties.commune_name}${hasSaved ? ' (dans Ma saison)' : ''}`,
           );
           button.addEventListener('click', async event => {
             event.stopPropagation();
@@ -228,7 +247,9 @@ export function MapView({
           }
         }
         const initialGeoJson = latestRef.current.races
-          ? buildCommuneGeoJson(groupRacesByCommune(latestRef.current.races))
+          ? buildCommuneGeoJson(
+              groupRacesByCommune(latestRef.current.races, latestRef.current.savedIds),
+            )
           : EMPTY_COLLECTION;
         if (!map.getSource('communes')) {
           map.addSource('communes', {
@@ -239,6 +260,7 @@ export function MapView({
             clusterMaxZoom: 11,
             clusterProperties: {
               race_count: ['+', ['get', 'race_count']],
+              saved_count: ['+', ['get', 'saved_count']],
               style_min: ['min', ['get', 'style_min']],
               style_max: ['max', ['get', 'style_max']],
             },
@@ -304,9 +326,9 @@ export function MapView({
     if (!ready || !mapRef.current) return;
     const source = mapRef.current.getSource('communes');
     if (!source) return;
-    const groups = groupRacesByCommune(races);
+    const groups = groupRacesByCommune(races, savedIds);
     source.setData(buildCommuneGeoJson(groups));
-  }, [races, ready]);
+  }, [races, savedIds, ready]);
 
   useEffect(() => {
     if (!ready || !mapRef.current || appliedBasemapRef.current === basemap) return;

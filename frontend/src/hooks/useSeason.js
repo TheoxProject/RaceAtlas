@@ -1,0 +1,202 @@
+/**
+ * React hook managing authenticated user's My Season saved races, optimistic state, and deferred saves.
+ */
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { deleteSavedRace, fetchSeason, upsertSavedRace } from '../api/seasonClient.js';
+import { SEASON_STATUSES } from '../utils/season.js';
+
+const EMPTY_COUNTS = Object.fromEntries(SEASON_STATUSES.map(status => [status.code, 0]));
+const EMPTY_LIST = [];
+
+function sortSavedItems(items) {
+  return [...items].sort((a, b) => {
+    const dateA = a.race?.race_date || '';
+    const dateB = b.race?.race_date || '';
+    if (dateA !== dateB) return dateA.localeCompare(dateB);
+    const timeA = a.race?.start_time || '99:99';
+    const timeB = b.race?.start_time || '99:99';
+    if (timeA !== timeB) return timeA.localeCompare(timeB);
+    return a.race_id.localeCompare(b.race_id);
+  });
+}
+
+function computeCounts(items) {
+  const counts = { ...EMPTY_COUNTS };
+  for (const item of items) {
+    counts[item.status] = (counts[item.status] || 0) + 1;
+  }
+  return counts;
+}
+
+export function useSeason(auth) {
+  const { user, getAccessToken } = auth;
+  const userId = user?.id || null;
+
+  const [seasonState, setSeasonState] = useState({
+    userId: null,
+    status: 'idle',
+    items: EMPTY_LIST,
+    error: null,
+  });
+  const [attempt, setAttempt] = useState(0);
+  const [savingMap, setSavingMap] = useState({});
+  const [pendingSaveRaceId, setPendingSaveRaceId] = useState(null);
+
+  const runWithToken = useCallback(
+    async action => {
+      let token = await getAccessToken();
+      if (!token) {
+        token = await getAccessToken({ forceRefresh: true });
+      }
+      if (!token) {
+        const error = new Error('Votre session a expiré. Reconnectez-vous.');
+        error.status = 401;
+        throw error;
+      }
+      try {
+        return await action(token);
+      } catch (err) {
+        if (err.status === 401) {
+          const freshToken = await getAccessToken({ forceRefresh: true });
+          if (freshToken) {
+            return action(freshToken);
+          }
+        }
+        throw err;
+      }
+    },
+    [getAccessToken],
+  );
+
+  useEffect(() => {
+    if (!userId) return undefined;
+    const controller = new AbortController();
+    runWithToken(token => fetchSeason(token, controller.signal))
+      .then(payload => {
+        if (controller.signal.aborted) return;
+        setSeasonState({
+          userId,
+          status: 'ready',
+          items: sortSavedItems(payload?.items || []),
+          error: null,
+        });
+      })
+      .catch(err => {
+        if (err.name === 'AbortError' || controller.signal.aborted) return;
+        setSeasonState({
+          userId,
+          status: 'error',
+          items: EMPTY_LIST,
+          error: err.message || 'Impossible de charger Ma saison.',
+        });
+      });
+    return () => controller.abort();
+  }, [userId, attempt, runWithToken]);
+
+  const items = useMemo(
+    () => (userId && seasonState.userId === userId ? seasonState.items : EMPTY_LIST),
+    [userId, seasonState],
+  );
+
+  const status = !userId
+    ? 'idle'
+    : seasonState.userId === userId
+      ? seasonState.status
+      : 'loading';
+
+  const error = userId && seasonState.userId === userId ? seasonState.error : null;
+
+  const savedByRaceId = useMemo(
+    () => new Map(items.map(item => [item.race_id, item])),
+    [items],
+  );
+
+  const savedIds = useMemo(() => new Set(items.map(item => item.race_id)), [items]);
+
+  const counts = useMemo(() => computeCounts(items), [items]);
+
+  const savingIds = useMemo(
+    () => new Set(Object.keys(savingMap).filter(key => savingMap[key])),
+    [savingMap],
+  );
+
+  const saveRace = useCallback(
+    async (raceId, payload = {}) => {
+      if (!userId) return null;
+      setSavingMap(current => ({ ...current, [raceId]: true }));
+      try {
+        const saved = await runWithToken(token => upsertSavedRace(raceId, payload, token));
+        setSeasonState(current => {
+          const baseItems = current.userId === userId ? current.items : [];
+          const next = baseItems.some(item => item.race_id === raceId)
+            ? baseItems.map(item => (item.race_id === raceId ? saved : item))
+            : [...baseItems, saved];
+          return {
+            userId,
+            status: 'ready',
+            items: sortSavedItems(next),
+            error: null,
+          };
+        });
+        return saved;
+      } finally {
+        setSavingMap(current => {
+          const copy = { ...current };
+          delete copy[raceId];
+          return copy;
+        });
+      }
+    },
+    [userId, runWithToken],
+  );
+
+  const removeRace = useCallback(
+    async raceId => {
+      if (!userId) return null;
+      setSavingMap(current => ({ ...current, [raceId]: true }));
+      try {
+        await runWithToken(token => deleteSavedRace(raceId, token));
+        setSeasonState(current => {
+          const baseItems = current.userId === userId ? current.items : [];
+          return {
+            userId,
+            status: 'ready',
+            items: baseItems.filter(item => item.race_id !== raceId),
+            error: null,
+          };
+        });
+      } finally {
+        setSavingMap(current => {
+          const copy = { ...current };
+          delete copy[raceId];
+          return copy;
+        });
+      }
+    },
+    [userId, runWithToken],
+  );
+
+  const consumePendingSave = useCallback(() => {
+    if (!userId || !pendingSaveRaceId) return null;
+    const raceId = pendingSaveRaceId;
+    setPendingSaveRaceId(null);
+    return saveRace(raceId, { status: 'interested' });
+  }, [userId, pendingSaveRaceId, saveRace]);
+
+  return {
+    items,
+    total: items.length,
+    counts,
+    savedByRaceId,
+    savedIds,
+    status,
+    error,
+    savingIds,
+    pendingSaveRaceId,
+    setPendingSaveRaceId,
+    consumePendingSave,
+    refreshSeason: () => setAttempt(value => value + 1),
+    saveRace,
+    removeRace,
+  };
+}

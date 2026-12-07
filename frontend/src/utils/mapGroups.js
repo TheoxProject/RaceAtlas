@@ -6,7 +6,7 @@ import { neutralStyle, raceStyle } from './raceStyles.js';
 /**
  * Group located race starts by commune_id and compute uniform vs mixed marker styling.
  */
-export function groupRacesByCommune(races) {
+export function groupRacesByCommune(races, savedIds = null) {
   const groups = new Map();
   for (const race of races) {
     const coords = race.location?.coordinates;
@@ -27,10 +27,14 @@ export function groupRacesByCommune(races) {
     const styleId = group.races.every(race => raceStyle(race).id === firstStyle)
       ? firstStyle
       : neutralStyle.id;
+    const savedCount = savedIds
+      ? group.races.filter(race => savedIds.has(race.id)).length
+      : 0;
     return {
       ...group,
       raceIds: group.races.map(race => race.id),
       styleId,
+      savedCount,
     };
   });
 }
@@ -48,6 +52,7 @@ export function buildCommuneGeoJson(groups) {
         commune_id: group.id,
         commune_name: group.name,
         race_count: group.raceIds.length,
+        saved_count: group.savedCount || 0,
         race_ids: JSON.stringify(group.raceIds),
         style_min: group.styleId,
         style_max: group.styleId,

@@ -25,3 +25,10 @@ def readonly_session(engine: Engine):
             yield session
         finally:
             session.rollback()
+
+
+@contextmanager
+def write_session(engine: Engine):
+    """Yield a transactional read-write session for authenticated user season writes."""
+    with Session(engine) as session, session.begin():
+        yield session

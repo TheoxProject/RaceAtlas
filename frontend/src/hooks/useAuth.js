@@ -1,0 +1,183 @@
+/**
+ * React hook managing Neon Auth configuration, current user session, and auth flows.
+ */
+import { useCallback, useEffect, useState } from 'react';
+import {
+  getSession,
+  getToken,
+  requestPasswordResetOtp,
+  resetPasswordWithOtp,
+  sendVerificationOtp,
+  signInEmail,
+  signInGoogle,
+  signOut as authSignOut,
+  signUpEmail,
+  verifyEmailOtp,
+} from '../api/authClient.js';
+import { fetchAuthConfig } from '../api/seasonClient.js';
+
+function fallbackDevUrl() {
+  return (import.meta.env.VITE_NEON_AUTH_URL || '').trim() || null;
+}
+
+export function useAuth() {
+  const [config, setConfig] = useState(() => {
+    const devUrl = fallbackDevUrl();
+    return {
+      status: 'loading',
+      enabled: Boolean(devUrl),
+      baseUrl: devUrl,
+      providers: { email_password: Boolean(devUrl), google: Boolean(devUrl) },
+    };
+  });
+  const [sessionState, setSessionState] = useState({ status: 'loading', user: null });
+
+  const refreshSession = useCallback(
+    async (baseUrl = config.baseUrl, { forceRefresh = false } = {}) => {
+      if (!baseUrl) {
+        setSessionState({ status: 'ready', user: null });
+        return null;
+      }
+      const { data } = await getSession(baseUrl, { forceRefresh });
+      const user = data?.user ?? data?.session?.user ?? null;
+      setSessionState({ status: 'ready', user });
+      return user;
+    },
+    [config.baseUrl],
+  );
+
+  useEffect(() => {
+    const controller = new AbortController();
+    fetchAuthConfig(controller.signal)
+      .then(async payload => {
+        if (controller.signal.aborted) return;
+        const devUrl = fallbackDevUrl();
+        const baseUrl = payload?.base_url || devUrl || null;
+        const enabled = Boolean(payload?.enabled || devUrl);
+        setConfig({
+          status: 'ready',
+          enabled,
+          baseUrl,
+          providers: payload?.providers || { email_password: enabled, google: enabled },
+        });
+        if (!enabled || !baseUrl) {
+          setSessionState({ status: 'ready', user: null });
+          return;
+        }
+        const { data } = await getSession(baseUrl);
+        if (!controller.signal.aborted) {
+          setSessionState({
+            status: 'ready',
+            user: data?.user ?? data?.session?.user ?? null,
+          });
+        }
+      })
+      .catch(async error => {
+        if (error.name === 'AbortError' || controller.signal.aborted) return;
+        const devUrl = fallbackDevUrl();
+        setConfig({
+          status: 'ready',
+          enabled: Boolean(devUrl),
+          baseUrl: devUrl,
+          providers: { email_password: Boolean(devUrl), google: Boolean(devUrl) },
+        });
+        if (devUrl) {
+          const { data } = await getSession(devUrl);
+          if (!controller.signal.aborted) {
+            setSessionState({
+              status: 'ready',
+              user: data?.user ?? data?.session?.user ?? null,
+            });
+          }
+        } else {
+          setSessionState({ status: 'ready', user: null });
+        }
+      });
+    return () => controller.abort();
+  }, []);
+
+  const getAccessToken = useCallback(
+    async ({ forceRefresh = false } = {}) => {
+      if (!config.baseUrl) return null;
+      return getToken(config.baseUrl, { forceRefresh });
+    },
+    [config.baseUrl],
+  );
+
+  const handleSignInEmail = useCallback(
+    async credentials => {
+      const res = await signInEmail(config.baseUrl, credentials);
+      if (!res.error) {
+        await refreshSession(config.baseUrl, { forceRefresh: true });
+      }
+      return res;
+    },
+    [config.baseUrl, refreshSession],
+  );
+
+  const handleSignUpEmail = useCallback(
+    async details => {
+      const res = await signUpEmail(config.baseUrl, details);
+      if (!res.error) {
+        await refreshSession(config.baseUrl, { forceRefresh: true });
+      }
+      return res;
+    },
+    [config.baseUrl, refreshSession],
+  );
+
+  const handleSignInGoogle = useCallback(
+    () => signInGoogle(config.baseUrl, { callbackURL: '/' }),
+    [config.baseUrl],
+  );
+
+  const handleSendVerificationOtp = useCallback(
+    email => sendVerificationOtp(config.baseUrl, { email, type: 'email-verification' }),
+    [config.baseUrl],
+  );
+
+  const handleVerifyEmailOtp = useCallback(
+    async payload => {
+      const res = await verifyEmailOtp(config.baseUrl, payload);
+      if (!res.error) {
+        await refreshSession(config.baseUrl, { forceRefresh: true });
+      }
+      return res;
+    },
+    [config.baseUrl, refreshSession],
+  );
+
+  const handleRequestPasswordResetOtp = useCallback(
+    email => requestPasswordResetOtp(config.baseUrl, { email }),
+    [config.baseUrl],
+  );
+
+  const handleResetPasswordWithOtp = useCallback(
+    payload => resetPasswordWithOtp(config.baseUrl, payload),
+    [config.baseUrl],
+  );
+
+  const handleSignOut = useCallback(async () => {
+    await authSignOut(config.baseUrl);
+    setSessionState({ status: 'ready', user: null });
+  }, [config.baseUrl]);
+
+  return {
+    authEnabled: config.enabled,
+    authConfigStatus: config.status,
+    providers: config.providers,
+    user: sessionState.user,
+    isAuthenticated: Boolean(sessionState.user),
+    authLoading: config.status === 'loading' || sessionState.status === 'loading',
+    refreshSession,
+    getAccessToken,
+    signInEmail: handleSignInEmail,
+    signUpEmail: handleSignUpEmail,
+    signInGoogle: handleSignInGoogle,
+    sendVerificationOtp: handleSendVerificationOtp,
+    verifyEmailOtp: handleVerifyEmailOtp,
+    requestPasswordResetOtp: handleRequestPasswordResetOtp,
+    resetPasswordWithOtp: handleResetPasswordWithOtp,
+    signOut: handleSignOut,
+  };
+}

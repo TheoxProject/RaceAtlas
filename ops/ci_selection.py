@@ -9,7 +9,9 @@ import sys
 from pathlib import Path
 
 SEAMS = {
-    "raceatlas/__init__.py": {"test_foundation.py", "test_hosting.py"},
+    "raceatlas/__init__.py": {"test_foundation.py", "test_hosting.py", "test_season_auth.py"},
+    "raceatlas/auth.py": {"test_season_auth.py"},
+    "raceatlas/season/queries.py": {"test_season_auth.py"},
     "raceatlas/catalog/queries.py": {"test_catalog.py"},
     "raceatlas/catalog/validation.py": {"test_catalog.py"},
     "raceatlas/catalog/serializers.py": {"test_catalog.py"},

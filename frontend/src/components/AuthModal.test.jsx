@@ -1,0 +1,133 @@
+/**
+ * Component tests for AuthModal covering Email/Password, Google OAuth, OTP verification, and reset.
+ */
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { AuthModal } from './AuthModal.jsx';
+
+afterEach(cleanup);
+
+function makeAuth(overrides = {}) {
+  return {
+    authEnabled: true,
+    providers: { email_password: true, google: true },
+    signInEmail: vi.fn().mockResolvedValue({ data: { user: { id: 'u1' } }, error: null }),
+    signUpEmail: vi.fn().mockResolvedValue({ data: { user: { id: 'u1', emailVerified: false } }, error: null }),
+    signInGoogle: vi.fn().mockResolvedValue({ data: null, error: null }),
+    sendVerificationOtp: vi.fn().mockResolvedValue({ data: { success: true }, error: null }),
+    verifyEmailOtp: vi.fn().mockResolvedValue({ data: { user: { id: 'u1' } }, error: null }),
+    requestPasswordResetOtp: vi.fn().mockResolvedValue({ data: { success: true }, error: null }),
+    resetPasswordWithOtp: vi.fn().mockResolvedValue({ data: { success: true }, error: null }),
+    ...overrides,
+  };
+}
+
+describe('AuthModal', () => {
+  it('supports email sign-in, Google OAuth, signup OTP flow, and password reset', async () => {
+    const auth = makeAuth();
+    const onClose = vi.fn();
+    const onAuthenticated = vi.fn().mockResolvedValue();
+
+    render(
+      <AuthModal
+        open={true}
+        onClose={onClose}
+        auth={auth}
+        pendingRacePrompt={true}
+        onAuthenticated={onAuthenticated}
+      />,
+    );
+
+    expect(screen.getByText(/enregistrer cette course/i)).toBeTruthy();
+
+    fireEvent.click(screen.getByRole('button', { name: /Continuer avec Google/i }));
+    await waitFor(() => expect(auth.signInGoogle).toHaveBeenCalledTimes(1));
+
+    fireEvent.change(screen.getByLabelText('Adresse e-mail'), {
+      target: { value: 'rider@club.fr' },
+    });
+    fireEvent.change(screen.getByLabelText('Mot de passe'), {
+      target: { value: 'Secret1234!' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Se connecter' }));
+
+    await waitFor(() =>
+      expect(auth.signInEmail).toHaveBeenCalledWith({
+        email: 'rider@club.fr',
+        password: 'Secret1234!',
+      }),
+    );
+    expect(onAuthenticated).toHaveBeenCalledTimes(1);
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it('transitions from sign-up to OTP verification and completes sign-in', async () => {
+    const auth = makeAuth();
+    const onClose = vi.fn();
+    const onAuthenticated = vi.fn().mockResolvedValue();
+
+    render(
+      <AuthModal
+        open={true}
+        onClose={onClose}
+        auth={auth}
+        onAuthenticated={onAuthenticated}
+      />,
+    );
+
+    fireEvent.click(screen.getByRole('tab', { name: 'Créer un compte' }));
+    fireEvent.change(screen.getByLabelText(/Nom ou prénom/i), {
+      target: { value: 'Théo' },
+    });
+    fireEvent.change(screen.getByLabelText('Adresse e-mail'), {
+      target: { value: 'theo@club.fr' },
+    });
+    fireEvent.change(screen.getByLabelText(/Mot de passe/i), {
+      target: { value: 'Secret1234!' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Créer mon compte' }));
+
+    await waitFor(() => expect(screen.getByLabelText('Code de vérification')).toBeTruthy());
+    fireEvent.change(screen.getByLabelText('Code de vérification'), {
+      target: { value: '654321' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Valider le code' }));
+
+    await waitFor(() =>
+      expect(auth.verifyEmailOtp).toHaveBeenCalledWith({
+        email: 'theo@club.fr',
+        otp: '654321',
+      }),
+    );
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it('handles forgot-password OTP flow cleanly', async () => {
+    const auth = makeAuth();
+    render(<AuthModal open={true} onClose={vi.fn()} auth={auth} />);
+
+    fireEvent.click(screen.getByRole('button', { name: /Mot de passe oublié/i }));
+    fireEvent.change(screen.getByLabelText(/Adresse e-mail du compte/i), {
+      target: { value: 'theo@club.fr' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: /Envoyer le code de réinitialisation/i }));
+
+    await waitFor(() => expect(screen.getByLabelText(/Code reçu par e-mail/i)).toBeTruthy());
+    fireEvent.change(screen.getByLabelText(/Code reçu par e-mail/i), {
+      target: { value: '112233' },
+    });
+    fireEvent.change(screen.getByLabelText(/Nouveau mot de passe/i), {
+      target: { value: 'NewSecret123!' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: /Réinitialiser le mot de passe/i }));
+
+    await waitFor(() =>
+      expect(auth.resetPasswordWithOtp).toHaveBeenCalledWith({
+        email: 'theo@club.fr',
+        otp: '112233',
+        password: 'NewSecret123!',
+      }),
+    );
+    expect(screen.getByRole('button', { name: 'Se connecter' })).toBeTruthy();
+  });
+});

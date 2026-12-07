@@ -1,8 +1,10 @@
 /**
  * Detailed view of a single race start rendered inside the slide-over drawer.
  */
+import { useState } from 'react';
 import { DEPARTMENTS, SPORTS, TYPES } from '../utils/constants.js';
 import { formatDate, formatTime } from '../utils/dates.js';
+import { SEASON_STATUSES } from '../utils/season.js';
 
 function safeSourceUrl(value) {
   if (!value) return null;
@@ -14,10 +16,49 @@ function safeSourceUrl(value) {
   }
 }
 
-export function RaceDetail({ race, onBack }) {
+export function RaceDetail({
+  race,
+  savedEntry = null,
+  saving = false,
+  onSaveRace,
+  onRemoveRace,
+  onBack,
+}) {
   const departmentCode = race.location.department;
   const departmentName = DEPARTMENTS[departmentCode];
   const sourceHref = safeSourceUrl(race.source_url);
+  const [noteDraft, setNoteDraft] = useState(null);
+  const [saveError, setSaveError] = useState('');
+  const [noteSavedFeedback, setNoteSavedFeedback] = useState(false);
+
+  const noteValue = noteDraft !== null ? noteDraft : savedEntry?.note || '';
+
+  const handleSave = async payload => {
+    if (!onSaveRace) return;
+    setSaveError('');
+    setNoteSavedFeedback(false);
+    try {
+      await onSaveRace(race.id, payload);
+      if ('note' in payload) {
+        setNoteDraft(null);
+        setNoteSavedFeedback(true);
+      }
+    } catch (err) {
+      setSaveError(err.message || 'Impossible d’enregistrer les modifications.');
+    }
+  };
+
+  const handleRemove = async () => {
+    if (!onRemoveRace) return;
+    setSaveError('');
+    setNoteSavedFeedback(false);
+    try {
+      await onRemoveRace(race.id);
+      setNoteDraft(null);
+    } catch (err) {
+      setSaveError(err.message || 'Impossible de retirer ce départ.');
+    }
+  };
 
   return (
     <article className="race-detail">
@@ -45,6 +86,92 @@ export function RaceDetail({ race, onBack }) {
       )}
       {!race.location.coordinates && (
         <p className="notice">Localisation GPS de la commune à confirmer.</p>
+      )}
+
+      {(onSaveRace || savedEntry) && (
+        <section className="detail-season-box" aria-label="Suivi dans Ma saison">
+          <div className="detail-season-header">
+            <h3>Ma saison</h3>
+            {savedEntry && onRemoveRace && (
+              <button
+                type="button"
+                className="text-button danger-text"
+                disabled={saving}
+                onClick={handleRemove}
+              >
+                Retirer
+              </button>
+            )}
+          </div>
+
+          {!savedEntry ? (
+            <button
+              type="button"
+              className="primary-cta detail-save-btn"
+              disabled={saving}
+              onClick={() => handleSave({ status: 'interested' })}
+            >
+              ★ Ajouter à ma saison
+            </button>
+          ) : (
+            <>
+              <div className="season-status-pills" role="group" aria-label="Statut de suivi">
+                {SEASON_STATUSES.map(status => (
+                  <button
+                    key={status.code}
+                    type="button"
+                    className="season-status-pill"
+                    aria-pressed={savedEntry.status === status.code}
+                    disabled={saving}
+                    onClick={() => handleSave({ status: status.code })}
+                  >
+                    {status.label}
+                  </button>
+                ))}
+              </div>
+
+              {savedEntry.status === 'registered' && (
+                <p className="hint season-ffc-inline">
+                  Déclaratif : votre engagement n’est pas vérifié auprès de la FFC.
+                </p>
+              )}
+
+              <form
+                className="detail-note-form"
+                onSubmit={event => {
+                  event.preventDefault();
+                  handleSave({ note: noteValue });
+                }}
+              >
+                <label>
+                  Note personnelle
+                  <textarea
+                    rows={2}
+                    maxLength={500}
+                    value={noteValue}
+                    onChange={event => {
+                      setNoteSavedFeedback(false);
+                      setNoteDraft(event.target.value);
+                    }}
+                    placeholder="Objectif, matériel, covoiturage…"
+                  />
+                </label>
+                <div className="detail-note-footer">
+                  <button type="submit" className="outline-button" disabled={saving}>
+                    Enregistrer la note
+                  </button>
+                  {noteSavedFeedback && <span className="hint">Note enregistrée</span>}
+                </div>
+              </form>
+            </>
+          )}
+
+          {saveError && (
+            <p className="notice danger" role="alert">
+              {saveError}
+            </p>
+          )}
+        </section>
       )}
 
       <dl className="race-facts">

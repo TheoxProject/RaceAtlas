@@ -176,6 +176,27 @@
   border-radius: var(--radius-pill);
 }
 
+.saved-only-toggle {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 12px;
+  border-radius: var(--radius-md);
+  background: var(--surface);
+  color: var(--ink);
+  border: 1px solid var(--border);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.saved-only-toggle[aria-pressed='true'] {
+  background: var(--navy);
+  color: #fff;
+  border-color: var(--navy);
+}
+
 .filter-accordion {
   border: 1px solid var(--border);
   border-radius: var(--radius-md);
@@ -368,6 +389,37 @@
   border-color: var(--navy);
 }
 
+.hud-account-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-width: 34px;
+  height: 32px;
+  padding: 0 9px;
+  background: var(--surface);
+  color: var(--ink);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  font-size: 12px;
+  font-weight: 800;
+}
+
+.hud-account-btn:hover:not(:disabled) {
+  border-color: var(--orange);
+  filter: none;
+}
+
+.hud-account-btn.is-authenticated {
+  background: var(--navy);
+  color: #fff;
+  border-color: var(--navy);
+}
+
+.hud-account-initials {
+  letter-spacing: 0.02em;
+}
+
 .hud-list-badge {
   display: inline-flex;
   align-items: center;
@@ -513,6 +565,13 @@
 
   .hud-list-btn {
     padding: 6px 9px;
+    font-size: 11px;
+  }
+
+  .hud-account-btn {
+    min-width: 30px;
+    height: 29px;
+    padding: 0 7px;
     font-size: 11px;
   }
 
