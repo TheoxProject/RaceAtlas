@@ -1,4 +1,4 @@
-# Configuration only: importing/creating/deploying this service requires owner approval.
+# Render Blueprint for RaceAtlas V2 (Render Free, Frankfurt, Neon PostgreSQL).
 previews:
   generation: "off"
 
@@ -10,7 +10,7 @@ services:
     region: frankfurt
     repo: https://github.com/TheoxProject/RaceAtlas
     branch: main
-    autoDeployTrigger: "off"
+    autoDeployTrigger: checksPass
     buildCommand: bash ops/build.sh
     startCommand: python -m raceatlas.serve
     healthCheckPath: /api/health/live
