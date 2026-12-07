@@ -8,6 +8,9 @@ const COLOR_MAP = {
   road_race: '#9a3412',
   time_trial: '#1d4ed8',
   hill_climb: '#6d28d9',
+  cyclosportive: '#ea580c',
+  randonnee: '#059669',
+  cycling_school: '#0284c7',
   track: '#9d174d',
   cyclocross: '#b91c1c',
   gravel_race: '#a16207',
@@ -17,13 +20,13 @@ const COLOR_MAP = {
 };
 
 export const raceStyles = Object.entries(COLOR_MAP).map(([key, color], id) => {
-  const [discipline, typeLabel] = TYPES[key] || [];
+  const [disciplines, typeLabel] = TYPES[key] || [];
   return {
     id,
     key,
     color,
     label: key === 'neutral' ? 'Types variés sur la commune' : typeLabel || SPORTS[key],
-    discipline: discipline || key,
+    discipline: Array.isArray(disciplines) ? disciplines[0] : disciplines || key,
   };
 });
 

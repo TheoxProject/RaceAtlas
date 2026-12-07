@@ -23,16 +23,19 @@ DISCIPLINES: dict[str, str] = {
     "mtb": "VTT",
 }
 
-RACE_TYPES: dict[str, tuple[str, str]] = {
-    "road_race": ("road", "Course en ligne"),
-    "time_trial": ("road", "Contre-la-montre"),
-    "hill_climb": ("road", "Grimpée"),
-    "track": ("track", "Piste"),
-    "gravel_race": ("gravel", "Gravel"),
-    "xco": ("mtb", "Cross-country"),
-    "enduro": ("mtb", "Enduro"),
-    "downhill": ("mtb", "Descente"),
-    "cyclocross": ("cyclocross", "Cyclo-cross"),
+RACE_TYPES: dict[str, tuple[tuple[str, ...], str]] = {
+    "road_race": (("road",), "Course en ligne"),
+    "time_trial": (("road",), "Contre-la-montre"),
+    "hill_climb": (("road",), "Grimpée"),
+    "cyclosportive": (("road", "gravel"), "Cyclosportive"),
+    "randonnee": (("road", "gravel", "mtb"), "Randonnée"),
+    "cycling_school": (("road", "track", "cyclocross", "mtb"), "École de cyclisme"),
+    "track": (("track",), "Piste"),
+    "gravel_race": (("gravel",), "Gravel"),
+    "xco": (("mtb",), "Cross-country"),
+    "enduro": (("mtb",), "Enduro"),
+    "downhill": (("mtb",), "Descente"),
+    "cyclocross": (("cyclocross",), "Cyclo-cross"),
 }
 
 RACE_STATUSES = ("scheduled", "cancelled", "postponed")

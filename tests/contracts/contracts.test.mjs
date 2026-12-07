@@ -64,10 +64,22 @@ test('RacePage and CatalogOptions accept valid V2 payloads', () => {
     contract_version: '2.0.0',
     categories: [{ code: 'elite', label: 'Élite' }],
     disciplines: [{ code: 'road', label: 'Route' }],
-    race_types: [{ code: 'road_race', discipline: 'road', label: 'Course en ligne' }],
+    race_types: [
+      { code: 'road_race', discipline: 'road', label: 'Course en ligne' },
+      { code: 'cyclosportive', discipline: 'road', label: 'Cyclosportive' },
+      { code: 'randonnee', discipline: 'mtb', label: 'Randonnée' },
+      { code: 'cycling_school', discipline: 'cyclocross', label: 'École de cyclisme' },
+    ],
     departments: [{ code: '74', name: 'Haute-Savoie' }],
   };
   assert.equal(valid(optionsSchema, options), true);
+
+  for (const raceType of ['cyclosportive', 'randonnee', 'cycling_school']) {
+    assert.equal(
+      valid(catalogSchema.$defs.Race, { ...sampleRace, race_type: raceType }, catalogSchema),
+      true,
+    );
+  }
 });
 
 test('Invalid coordinates, departments, start times, and unknown fields are rejected', () => {
