@@ -21,6 +21,7 @@ export function CalendarView({
   setPeriod,
   projection,
   status,
+  savedIds,
   onSelectDay,
   onSelectRace,
   onSelectCandidates,
@@ -101,17 +102,19 @@ export function CalendarView({
                     <div className="calendar-chips">
                       {day.items.slice(0, 3).map(race => {
                         const style = raceStyle(race);
-                        const title = `${race.start_time ? `${formatTime(race.start_time)} · ` : ''}${race.name} · ${raceStyleLabel(race, style)}`;
+                        const isSaved = Boolean(savedIds?.has(race.id));
+                        const title = `${race.start_time ? `${formatTime(race.start_time)} · ` : ''}${race.name} · ${raceStyleLabel(race, style)}${isSaved ? ' · Dans Ma saison' : ''}`;
                         return (
                           <button
                             key={race.id}
                             type="button"
-                            className="calendar-chip"
+                            className={`calendar-chip ${isSaved ? 'is-saved' : ''}`}
                             data-race-id={race.id}
                             style={{ '--race-type-color': style.color }}
                             title={title}
                             onClick={() => onSelectRace(race, day)}
                           >
+                            {isSaved ? '★ ' : ''}
                             {race.start_time ? `${formatTime(race.start_time)} ` : ''}
                             {race.name}
                           </button>

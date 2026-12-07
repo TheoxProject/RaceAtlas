@@ -11,7 +11,10 @@ from map_support import (
     set_civil_date,
 )
 from playwright.sync_api import expect, sync_playwright
+from test_season_auth import make_eddsa_material, mint_token
 from werkzeug.serving import make_server
+
+import raceatlas
 
 
 @pytest.fixture()
@@ -129,3 +132,146 @@ def test_period_slider_map_type_switcher_and_calendar_navigation(seeded, server)
         page.locator('td[data-date="2026-12-13"] .calendar-day-btn').click()
         expect(page.locator(".race-drawer")).to_contain_text("Cyclo-cross de Vaulx-en-Velin")
         browser.close()
+
+
+@pytest.mark.e2e
+def test_neon_auth_sign_in_and_my_season_lifecycle(database, seeded):
+    """Verify Neon Auth modal, bookmarking, status/note editing, My Season, and .ics export."""
+    private_key, jwks = make_eddsa_material("e2e-key-1")
+    token = mint_token(private_key, sub="e2e-rider-1", kid="e2e-key-1")
+    flask_app = raceatlas.create_app(
+        {
+            "TESTING": True,
+            "NEON_AUTH_BASE_URL": "https://auth.example.invalid/neondb/auth",
+            "NEON_AUTH_JWKS_URL": "https://auth.example.invalid/neondb/auth/.well-known/jwks.json",
+            "AUTH_TEST_JWKS": jwks,
+        }
+    )
+    http_server = make_server("127.0.0.1", 0, flask_app, threaded=True)
+    thread = threading.Thread(target=http_server.serve_forever, daemon=True)
+    thread.start()
+    auth_server = f"http://127.0.0.1:{http_server.server_port}"
+
+    try:
+        with sync_playwright() as playwright:
+            browser = launch(playwright)
+            context = browser.new_context(
+                viewport={"width": 1280, "height": 800},
+                timezone_id="Europe/Paris",
+                accept_downloads=True,
+            )
+            page = context.new_page()
+            page.add_init_script(
+                f"""
+                window.__RACEATLAS_TEST_AUTH__ = {{
+                  getSession: async () => {{
+                    if (window.sessionStorage.getItem('__test_auth') !== '1') {{
+                      return {{ data: null, error: null }};
+                    }}
+                    return {{
+                      data: {{
+                        user: {{
+                          id: 'e2e-rider-1',
+                          name: 'Théo Test',
+                          email: 'theo@club.fr',
+                        }},
+                        session: {{ token: {token!r} }},
+                      }},
+                      error: null,
+                    }};
+                  }},
+                  getToken: async () => ({{
+                    data: {{
+                      token:
+                        window.sessionStorage.getItem('__test_auth') === '1'
+                          ? {token!r}
+                          : null,
+                    }},
+                    error: null,
+                  }}),
+                  signInEmail: async () => {{
+                    window.sessionStorage.setItem('__test_auth', '1');
+                    return {{
+                      data: {{
+                        user: {{
+                          id: 'e2e-rider-1',
+                          name: 'Théo Test',
+                          email: 'theo@club.fr',
+                        }},
+                      }},
+                      error: null,
+                    }};
+                  }},
+                  signOut: async () => {{
+                    window.sessionStorage.removeItem('__test_auth');
+                    return {{ data: null, error: null }};
+                  }},
+                }};
+                """
+            )
+            open_atlas(page, auth_server)
+
+            # Account button opens Neon Auth modal while signed out
+            page.get_by_role("button", name="Connexion et Ma saison").click()
+            auth_dialog = page.get_by_role("dialog", name="Connexion à RaceAtlas")
+            expect(auth_dialog).to_be_visible()
+            auth_dialog.get_by_label("Adresse e-mail").fill("theo@club.fr")
+            auth_dialog.get_by_label("Mot de passe").fill("Secret1234!")
+            auth_dialog.get_by_role("button", name="Se connecter").click()
+
+            # Automatically transitions to empty My Season modal after signing in via account icon
+            season_dialog = page.get_by_role("dialog", name="Ma saison")
+            expect(season_dialog).to_be_visible()
+            season_dialog.get_by_role("button", name="Explorer les courses").click()
+            expect(season_dialog).to_have_count(0)
+
+            # Filter to Thonon, bookmark a start, and update status + note in detail view
+            page.get_by_placeholder("Course, commune ou club…").fill("Thonon")
+            expect(page.locator(".count-pill")).to_contain_text("3 départs")
+            page.get_by_role("button", name="Liste 3").click()
+            drawer = page.locator(".race-drawer")
+            expect(drawer).to_be_visible()
+
+            drawer.get_by_role(
+                "button", name="Enregistrer GP de Thonon — Élite & Open dans Ma saison"
+            ).click()
+            expect(drawer).to_contain_text("Intéressé")
+
+            drawer.get_by_text("GP de Thonon — Élite & Open").click()
+            drawer.get_by_role("button", name="Inscrit").click()
+            expect(drawer).to_contain_text("n’est pas vérifié auprès de la FFC")
+            drawer.get_by_label("Note personnelle").fill("Objectif top 10")
+            drawer.get_by_role("button", name="Enregistrer la note").click()
+            expect(drawer).to_contain_text("Note enregistrée")
+
+            # Reload page: session and saved race persist from PostgreSQL
+            page.reload()
+            expect(page.locator(".map-canvas")).to_have_attribute(
+                "data-ready", "true", timeout=20000
+            )
+
+            # Open My Season modal, verify saved race + export .ics, then toggle saved-only filter
+            page.get_by_role("button", name="Ma saison et compte").click()
+            season_dialog = page.get_by_role("dialog", name="Ma saison")
+            expect(season_dialog).to_be_visible()
+            expect(season_dialog).to_contain_text("GP de Thonon — Élite & Open")
+            expect(season_dialog).to_contain_text("Objectif top 10")
+
+            with page.expect_download() as download_info:
+                season_dialog.get_by_role("button", name="Exporter .ics").click()
+            assert download_info.value.suggested_filename == "raceatlas-ma-saison.ics"
+
+            season_dialog.get_by_role("button", name="Fermer Ma saison").click()
+            page.get_by_role("button", name="Ma saison uniquement 1").click()
+            expect(page.locator(".count-pill")).to_contain_text("1 départ")
+
+            # Sign out clears session and removes authenticated controls
+            page.get_by_role("button", name="Ma saison et compte").click()
+            page.get_by_role("button", name="Déconnexion").click()
+            expect(page.get_by_role("button", name="Connexion et Ma saison")).to_be_visible()
+            expect(page.get_by_role("button", name="Ma saison uniquement")).to_have_count(0)
+            browser.close()
+    finally:
+        http_server.shutdown()
+        thread.join(timeout=5)
+        flask_app.extensions["database"].dispose()

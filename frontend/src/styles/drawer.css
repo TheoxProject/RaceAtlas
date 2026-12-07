@@ -63,11 +63,10 @@
 
 .race-card {
   width: 100%;
-  text-align: left;
   display: flex;
-  flex-direction: column;
+  align-items: stretch;
   gap: 6px;
-  padding: 12px 13px;
+  padding: 10px 10px 10px 12px;
   margin-bottom: 8px;
   background: var(--surface);
   color: var(--ink);
@@ -75,10 +74,70 @@
   border-radius: var(--radius-md);
 }
 
-.race-card:hover:not(:disabled) {
+.race-card.is-saved {
+  border-color: rgba(249, 115, 22, 0.55);
+  background: #fffcf8;
+}
+
+.race-card:hover {
   border-color: var(--orange);
   background: #fffdfb;
+}
+
+.race-card-main {
+  flex: 1;
+  min-width: 0;
+  text-align: left;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 2px;
+  background: transparent;
+  color: inherit;
+  border: 0;
+}
+
+.race-card-main:hover:not(:disabled) {
   filter: none;
+}
+
+.race-card-badges {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.race-season-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 7px;
+  border-radius: var(--radius-pill);
+  background: var(--orange-tint);
+  color: var(--orange-text);
+  font-size: 10px;
+  font-weight: 750;
+}
+
+.race-bookmark-btn {
+  align-self: flex-start;
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  display: grid;
+  place-items: center;
+  border-radius: var(--radius-sm);
+  background: var(--surface-muted);
+  color: var(--ink-muted);
+  border: 1px solid var(--border);
+  font-size: 15px;
+  line-height: 1;
+  flex-shrink: 0;
+}
+
+.race-bookmark-btn.is-saved {
+  background: var(--orange-tint);
+  color: var(--orange-hover);
+  border-color: var(--orange);
 }
 
 .race-card-top {
@@ -173,6 +232,70 @@
 .notice.danger {
   background: var(--danger-bg);
   color: var(--danger-ink);
+}
+
+.detail-season-box {
+  margin: 14px 0;
+  padding: 12px;
+  border-radius: var(--radius-md);
+  background: var(--surface-muted);
+  border: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.detail-season-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.detail-season-header h3 {
+  margin: 0;
+  font-size: 13px;
+}
+
+.detail-save-btn {
+  width: 100%;
+}
+
+.season-ffc-inline {
+  margin: 0;
+}
+
+.detail-note-form {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.detail-note-form label {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 11px;
+  font-weight: 650;
+  color: var(--ink-muted);
+}
+
+.detail-note-form textarea {
+  width: 100%;
+  padding: 8px 10px;
+  font: inherit;
+  font-size: 12px;
+  background: var(--surface);
+  color: var(--ink);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  resize: vertical;
+}
+
+.detail-note-footer {
+  display: flex;
+  align-items: center;
+  gap: 10px;
 }
 
 .race-facts {

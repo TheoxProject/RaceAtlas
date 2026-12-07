@@ -3,6 +3,7 @@
  */
 import { formatDate, formatTime } from '../utils/dates.js';
 import { raceStyle, raceStyleLabel } from '../utils/raceStyles.js';
+import { seasonStatusLabel } from '../utils/season.js';
 import { RaceDetail } from './RaceDetail.jsx';
 
 function groupRaces(races) {
@@ -24,44 +25,69 @@ function groupRaces(races) {
   return [...groups.values()];
 }
 
-function RaceCard({ race, onSelect }) {
+function RaceCard({ race, savedEntry, saving, onSelect, onQuickToggleSave }) {
   const style = raceStyle(race);
+  const isSaved = Boolean(savedEntry);
+
   return (
-    <button type="button" className="race-card" onClick={() => onSelect(race.id)}>
-      <div className="race-card-top">
-        <span className="race-card-type">
-          <span
-            className="legend-swatch"
-            style={{ '--race-type-color': style.color }}
-            aria-hidden="true"
-          />
-          <span>{raceStyleLabel(race, style)}</span>
-        </span>
-        <span className="race-time-badge">{formatTime(race.start_time)}</span>
-      </div>
-
-      <span className="race-card-title">{race.name}</span>
-
-      <div className="race-card-meta">
-        <span>{race.organizer || 'Organisateur à préciser'}</span>
-        <span>
-          {race.location.commune_name} ({race.location.department})
-        </span>
-      </div>
-
-      {race.categories.length > 0 && (
-        <div className="category-chips">
-          {race.categories.slice(0, 5).map(category => (
-            <span key={category.code} className="category-chip">
-              {category.label}
-            </span>
-          ))}
-          {race.categories.length > 5 && (
-            <span className="category-chip">+{race.categories.length - 5}</span>
-          )}
+    <div className={`race-card ${isSaved ? 'is-saved' : ''}`}>
+      <button type="button" className="race-card-main" onClick={() => onSelect(race.id)}>
+        <div className="race-card-top">
+          <span className="race-card-type">
+            <span
+              className="legend-swatch"
+              style={{ '--race-type-color': style.color }}
+              aria-hidden="true"
+            />
+            <span>{raceStyleLabel(race, style)}</span>
+          </span>
+          <span className="race-card-badges">
+            {savedEntry && (
+              <span className="race-season-badge">{seasonStatusLabel(savedEntry.status)}</span>
+            )}
+            <span className="race-time-badge">{formatTime(race.start_time)}</span>
+          </span>
         </div>
+
+        <span className="race-card-title">{race.name}</span>
+
+        <div className="race-card-meta">
+          <span>{race.organizer || 'Organisateur à préciser'}</span>
+          <span>
+            {race.location.commune_name} ({race.location.department})
+          </span>
+        </div>
+
+        {race.categories.length > 0 && (
+          <div className="category-chips">
+            {race.categories.slice(0, 5).map(category => (
+              <span key={category.code} className="category-chip">
+                {category.label}
+              </span>
+            ))}
+            {race.categories.length > 5 && (
+              <span className="category-chip">+{race.categories.length - 5}</span>
+            )}
+          </div>
+        )}
+      </button>
+
+      {onQuickToggleSave && (
+        <button
+          type="button"
+          className={`race-bookmark-btn ${isSaved ? 'is-saved' : ''}`}
+          aria-pressed={isSaved}
+          aria-label={
+            isSaved ? `Retirer ${race.name} de Ma saison` : `Enregistrer ${race.name} dans Ma saison`
+          }
+          title={isSaved ? 'Retirer de Ma saison' : 'Ajouter à Ma saison'}
+          disabled={saving}
+          onClick={() => onQuickToggleSave(race.id)}
+        >
+          {isSaved ? '★' : '☆'}
+        </button>
       )}
-    </button>
+    </div>
   );
 }
 
@@ -71,6 +97,11 @@ export function RaceDrawer({
   races,
   unlocatedRaces,
   selectedRace,
+  savedByRaceId,
+  savingIds,
+  onQuickToggleSave,
+  onSaveRace,
+  onRemoveRace,
   onSelectRace,
   onBack,
   onClose,
@@ -97,7 +128,15 @@ export function RaceDrawer({
 
       <div className="drawer-body">
         {selectedRace ? (
-          <RaceDetail race={selectedRace} onBack={onBack} />
+          <RaceDetail
+            key={selectedRace.id}
+            race={selectedRace}
+            savedEntry={savedByRaceId?.get(selectedRace.id) || null}
+            saving={Boolean(savingIds?.has(selectedRace.id))}
+            onSaveRace={onSaveRace}
+            onRemoveRace={onRemoveRace}
+            onBack={onBack}
+          />
         ) : (
           <>
             {groups.length === 0 && unlocatedRaces.length === 0 && (
@@ -115,7 +154,14 @@ export function RaceDrawer({
                   </div>
                 )}
                 {group.races.map(race => (
-                  <RaceCard key={race.id} race={race} onSelect={onSelectRace} />
+                  <RaceCard
+                    key={race.id}
+                    race={race}
+                    savedEntry={savedByRaceId?.get(race.id) || null}
+                    saving={Boolean(savingIds?.has(race.id))}
+                    onSelect={onSelectRace}
+                    onQuickToggleSave={onQuickToggleSave}
+                  />
                 ))}
               </section>
             ))}
@@ -128,7 +174,14 @@ export function RaceDrawer({
                   commune pour le rayon.
                 </p>
                 {unlocatedRaces.map(race => (
-                  <RaceCard key={race.id} race={race} onSelect={onSelectRace} />
+                  <RaceCard
+                    key={race.id}
+                    race={race}
+                    savedEntry={savedByRaceId?.get(race.id) || null}
+                    saving={Boolean(savingIds?.has(race.id))}
+                    onSelect={onSelectRace}
+                    onQuickToggleSave={onQuickToggleSave}
+                  />
                 ))}
               </section>
             )}

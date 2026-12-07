@@ -10,6 +10,7 @@ import './styles/toolbar.css';
 import './styles/map.css';
 import './styles/drawer.css';
 import './styles/calendar.css';
+import './styles/modals.css';
 
 createRoot(document.getElementById('root')).render(
   <StrictMode>

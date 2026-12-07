@@ -31,6 +31,10 @@ export function FilterSidebar({
   hasCustomFilters,
   onReset,
   onRefresh,
+  isAuthenticated = false,
+  savedOnly = false,
+  onToggleSavedOnly,
+  savedCount = 0,
 }) {
   const [openSections, setOpenSections] = useState({
     disciplines: true,
@@ -49,7 +53,8 @@ export function FilterSidebar({
     filters.disciplines.length +
     filters.types.length +
     filters.categories.length +
-    (filters.geography.mode !== 'all' ? 1 : 0);
+    (filters.geography.mode !== 'all' ? 1 : 0) +
+    (isAuthenticated && savedOnly ? 1 : 0);
 
   if (!open) {
     return (
@@ -118,6 +123,20 @@ export function FilterSidebar({
             onChange={event => setFilters({ ...filters, query: event.target.value })}
           />
         </div>
+
+        {isAuthenticated && (
+          <button
+            type="button"
+            className="saved-only-toggle"
+            aria-pressed={savedOnly}
+            onClick={() => onToggleSavedOnly?.(!savedOnly)}
+          >
+            <span>
+              <span aria-hidden="true">★ </span>Ma saison uniquement
+            </span>
+            <span className="filter-pill-badge">{savedCount}</span>
+          </button>
+        )}
 
         <section className="filter-accordion">
           <button

@@ -1,0 +1,180 @@
+/**
+ * Neon Auth browser SDK wrapper (Managed Better Auth) with test-harness injection support.
+ */
+import { createAuthClient } from '@neon/auth';
+import { BetterAuthVanillaAdapter } from '@neon/auth/vanilla/adapters';
+
+const ERROR_MESSAGES = {
+  INVALID_EMAIL_OR_PASSWORD: 'E-mail ou mot de passe incorrect.',
+  INVALID_EMAIL: 'Adresse e-mail invalide.',
+  INVALID_PASSWORD: 'Mot de passe invalide (8 caractères minimum recommandés).',
+  PASSWORD_TOO_SHORT: 'Le mot de passe est trop court.',
+  USER_ALREADY_EXISTS: 'Un compte existe déjà avec cette adresse e-mail.',
+  USER_ALREADY_EXISTS_USE_ANOTHER_EMAIL: 'Un compte existe déjà avec cette adresse e-mail.',
+  EMAIL_NOT_VERIFIED: 'Adresse e-mail non vérifiée. Saisissez le code reçu par e-mail.',
+  INVALID_OTP: 'Code de vérification incorrect.',
+  OTP_EXPIRED: 'Ce code a expiré. Demandez un nouveau code.',
+  TOO_MANY_ATTEMPTS: 'Trop de tentatives. Demandez un nouveau code.',
+  INVALID_TOKEN: 'Lien ou code expiré.',
+};
+
+const clientCache = new Map();
+
+function testBridge() {
+  if (typeof window !== 'undefined' && window.__RACEATLAS_TEST_AUTH__) {
+    return window.__RACEATLAS_TEST_AUTH__;
+  }
+  return null;
+}
+
+function getClient(baseUrl) {
+  if (!baseUrl) return null;
+  const cleanUrl = baseUrl.replace(/\/+$/, '');
+  if (!clientCache.has(cleanUrl)) {
+    clientCache.set(
+      cleanUrl,
+      createAuthClient(cleanUrl, {
+        adapter: BetterAuthVanillaAdapter({
+          fetchOptions: {
+            credentials: 'include',
+          },
+        }),
+      }),
+    );
+  }
+  return clientCache.get(cleanUrl);
+}
+
+function normalizeError(err) {
+  const code = err?.code || err?.error?.code || '';
+  const status = err?.error?.status || err?.status || 400;
+  const message =
+    ERROR_MESSAGES[code] ||
+    err?.error?.message ||
+    err?.message ||
+    'Impossible de finaliser la demande d’authentification.';
+  return { code: String(code || 'AUTH_ERROR'), status, message };
+}
+
+async function runAuthCall(fn) {
+  try {
+    const result = await fn();
+    if (result && typeof result === 'object' && 'error' in result && result.error) {
+      return { data: null, error: normalizeError(result.error) };
+    }
+    return { data: result?.data ?? result ?? null, error: null };
+  } catch (err) {
+    return { data: null, error: normalizeError(err) };
+  }
+}
+
+export async function getSession(baseUrl, { forceRefresh = false } = {}) {
+  const bridge = testBridge();
+  if (bridge?.getSession) return runAuthCall(() => bridge.getSession({ forceRefresh }));
+  const client = getClient(baseUrl);
+  if (!client) return { data: null, error: null };
+  const options = forceRefresh
+    ? { fetchOptions: { headers: { 'X-Force-Fetch': 'true' } } }
+    : undefined;
+  return runAuthCall(() => client.getSession(options));
+}
+
+export async function getToken(baseUrl, { forceRefresh = false } = {}) {
+  const bridge = testBridge();
+  if (bridge?.getToken) {
+    const res = await runAuthCall(() => bridge.getToken({ forceRefresh }));
+    return res.data?.token ?? res.data ?? null;
+  }
+  const client = getClient(baseUrl);
+  if (!client) return null;
+  const sessionRes = await getSession(baseUrl, { forceRefresh });
+  const sessionJwt = sessionRes.data?.session?.token;
+  if (sessionJwt) return sessionJwt;
+  if (typeof client.token === 'function') {
+    const tokenRes = await runAuthCall(() => client.token());
+    return tokenRes.data?.token ?? null;
+  }
+  return null;
+}
+
+export async function signInEmail(baseUrl, { email, password }) {
+  const bridge = testBridge();
+  if (bridge?.signInEmail) return runAuthCall(() => bridge.signInEmail({ email, password }));
+  const client = getClient(baseUrl);
+  if (!client) return { data: null, error: normalizeError(new Error('Auth non configurée.')) };
+  return runAuthCall(() => client.signIn.email({ email, password }));
+}
+
+export async function signUpEmail(baseUrl, { name, email, password }) {
+  const bridge = testBridge();
+  if (bridge?.signUpEmail) return runAuthCall(() => bridge.signUpEmail({ name, email, password }));
+  const client = getClient(baseUrl);
+  if (!client) return { data: null, error: normalizeError(new Error('Auth non configurée.')) };
+  return runAuthCall(() => client.signUp.email({ name: name || email.split('@')[0], email, password }));
+}
+
+export async function signInGoogle(baseUrl, { callbackURL = '/' } = {}) {
+  const bridge = testBridge();
+  if (bridge?.signInGoogle) return runAuthCall(() => bridge.signInGoogle({ callbackURL }));
+  const client = getClient(baseUrl);
+  if (!client) return { data: null, error: normalizeError(new Error('Auth non configurée.')) };
+  const originUrl =
+    typeof window !== 'undefined' ? new URL(callbackURL, window.location.origin).href : callbackURL;
+  return runAuthCall(() =>
+    client.signIn.social({
+      provider: 'google',
+      callbackURL: originUrl,
+    }),
+  );
+}
+
+export async function sendVerificationOtp(baseUrl, { email, type = 'email-verification' }) {
+  const bridge = testBridge();
+  if (bridge?.sendVerificationOtp) {
+    return runAuthCall(() => bridge.sendVerificationOtp({ email, type }));
+  }
+  const client = getClient(baseUrl);
+  if (!client) return { data: null, error: normalizeError(new Error('Auth non configurée.')) };
+  return runAuthCall(() => client.emailOtp.sendVerificationOtp({ email, type }));
+}
+
+export async function verifyEmailOtp(baseUrl, { email, otp }) {
+  const bridge = testBridge();
+  if (bridge?.verifyEmailOtp) return runAuthCall(() => bridge.verifyEmailOtp({ email, otp }));
+  const client = getClient(baseUrl);
+  if (!client) return { data: null, error: normalizeError(new Error('Auth non configurée.')) };
+  return runAuthCall(() => client.emailOtp.verifyEmail({ email, otp }));
+}
+
+export async function requestPasswordResetOtp(baseUrl, { email }) {
+  const bridge = testBridge();
+  if (bridge?.requestPasswordResetOtp) {
+    return runAuthCall(() => bridge.requestPasswordResetOtp({ email }));
+  }
+  const client = getClient(baseUrl);
+  if (!client) return { data: null, error: normalizeError(new Error('Auth non configurée.')) };
+  if (client.forgetPassword?.emailOtp) {
+    return runAuthCall(() => client.forgetPassword.emailOtp({ email }));
+  }
+  return runAuthCall(() =>
+    client.emailOtp.sendVerificationOtp({ email, type: 'forget-password' }),
+  );
+}
+
+export async function resetPasswordWithOtp(baseUrl, { email, otp, password }) {
+  const bridge = testBridge();
+  if (bridge?.resetPasswordWithOtp) {
+    return runAuthCall(() => bridge.resetPasswordWithOtp({ email, otp, password }));
+  }
+  const client = getClient(baseUrl);
+  if (!client) return { data: null, error: normalizeError(new Error('Auth non configurée.')) };
+  return runAuthCall(() => client.emailOtp.resetPassword({ email, otp, password }));
+}
+
+export async function signOut(baseUrl) {
+  const bridge = testBridge();
+  if (bridge?.signOut) return runAuthCall(() => bridge.signOut());
+  const client = getClient(baseUrl);
+  if (!client) return { data: null, error: null };
+  return runAuthCall(() => client.signOut());
+}

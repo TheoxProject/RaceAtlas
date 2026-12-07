@@ -1,11 +1,12 @@
 """SQLAlchemy ORM models for the 4-table RaceAtlas V2 race-start schema."""
 
-from datetime import date, time
+from datetime import date, datetime, time
 from uuid import uuid4
 
 from sqlalchemy import (
     CheckConstraint,
     Date,
+    DateTime,
     Float,
     ForeignKey,
     Index,
@@ -13,6 +14,7 @@ from sqlalchemy import (
     MetaData,
     String,
     Time,
+    func,
 )
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
 
@@ -130,3 +132,31 @@ class RaceCategory(Base):
     category_code: Mapped[str] = mapped_column(
         String(64), ForeignKey("category.code", ondelete="CASCADE"), primary_key=True, index=True
     )
+
+
+class SavedRace(Base):
+    """Saved race entry owned by an authenticated Neon Auth user (sub)."""
+
+    __tablename__ = "saved_race"
+    __table_args__ = (
+        CheckConstraint(
+            "status IN ('interested','planned','registered','completed')",
+            name="status",
+        ),
+        Index("ix_saved_race_user_updated", "user_id", "updated_at"),
+    )
+
+    user_id: Mapped[str] = mapped_column(String(128), primary_key=True)
+    race_id: Mapped[str] = mapped_column(
+        String(64), ForeignKey("race.id", ondelete="CASCADE"), primary_key=True, index=True
+    )
+    status: Mapped[str] = mapped_column(String(24), nullable=False, default="interested")
+    note: Mapped[str | None] = mapped_column(String(500))
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now()
+    )
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now(), onupdate=func.now()
+    )
+
+    race: Mapped[Race] = relationship(viewonly=True)

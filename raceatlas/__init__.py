@@ -12,6 +12,7 @@ from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 from werkzeug.exceptions import HTTPException
 
+from raceatlas.auth import AuthError, NeonAuthVerifier, check_same_origin
 from raceatlas.catalog import (
     CatalogError,
     get_catalog_options,
@@ -19,8 +20,19 @@ from raceatlas.catalog import (
     list_races,
     parse_query,
 )
-from raceatlas.config import database_url, environment
-from raceatlas.db import create_db_engine, readonly_session
+from raceatlas.config import (
+    database_url,
+    environment,
+    neon_auth_base_url,
+    neon_auth_jwks_url,
+)
+from raceatlas.db import create_db_engine, readonly_session, write_session
+from raceatlas.season import (
+    SeasonError,
+    delete_saved_race,
+    list_saved_races,
+    upsert_saved_race,
+)
 from raceatlas.seed import seed_demo
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -30,16 +42,27 @@ DIST = ROOT / "frontend" / "dist"
 def create_app(config: dict | None = None) -> Flask:
     """Create and configure the RaceAtlas V2 Flask application."""
     app = Flask(__name__, static_folder=None)
+    env = environment()
+    auth_base_url = neon_auth_base_url(env)
     app.config.update(
-        ENVIRONMENT=environment(),
+        ENVIRONMENT=env,
         DATABASE_URL=database_url(),
         FRONTEND_DIST=DIST,
+        NEON_AUTH_BASE_URL=auth_base_url,
+        NEON_AUTH_JWKS_URL=neon_auth_jwks_url(auth_base_url, env),
+        AUTH_TEST_JWKS=None,
     )
     if config:
         app.config.update(config)
 
     engine = create_db_engine(app.config["DATABASE_URL"])
     app.extensions["database"] = engine
+    auth_verifier = NeonAuthVerifier(
+        base_url=app.config.get("NEON_AUTH_BASE_URL"),
+        jwks_url=app.config.get("NEON_AUTH_JWKS_URL"),
+        static_jwks=app.config.get("AUTH_TEST_JWKS"),
+    )
+    app.extensions["auth"] = auth_verifier
 
     @app.before_request
     def request_context():
@@ -82,6 +105,18 @@ def create_app(config: dict | None = None) -> Flask:
         }.get(exc.code, "Paramètres de sélection invalides.")
         return error(exc.code, message, exc.status, exc.fields)
 
+    @app.errorhandler(AuthError)
+    def auth_failure(exc: AuthError):
+        return error(exc.code, exc.message, exc.status)
+
+    @app.errorhandler(SeasonError)
+    def season_failure(exc: SeasonError):
+        message = {
+            "invalid_season_input": "Données de suivi invalides.",
+            "not_found": "Course introuvable.",
+        }.get(exc.code, "Requête invalide.")
+        return error(exc.code, message, exc.status, exc.fields)
+
     @app.errorhandler(HTTPException)
     def http_failure(exc: HTTPException):
         if exc.code == 404:
@@ -116,6 +151,39 @@ def create_app(config: dict | None = None) -> Flask:
             if document is None:
                 return error("not_found", "Course introuvable.", 404)
             return jsonify(document)
+
+    @app.get("/api/v1/auth/config")
+    def auth_config():
+        return jsonify(auth_verifier.public_config())
+
+    @app.get("/api/v1/me/season")
+    def me_season():
+        # Verify JWKS outside any database transaction to avoid network I/O under DB locks.
+        user_id = auth_verifier.authenticate_request(request)
+        with readonly_session(engine) as session:
+            return jsonify(list_saved_races(session, user_id))
+
+    @app.put("/api/v1/me/season/<race_id>")
+    def me_season_save(race_id: str):
+        check_same_origin(request)
+        user_id = auth_verifier.authenticate_request(request)
+        raw_body = request.get_data(as_text=True)
+        if raw_body.strip():
+            payload = request.get_json(silent=True)
+            if payload is None:
+                raise SeasonError("invalid_season_input", 400, ["body"])
+        else:
+            payload = None
+        with write_session(engine) as session:
+            item, created = upsert_saved_race(session, user_id, race_id, payload)
+        return jsonify(item), 201 if created else 200
+
+    @app.delete("/api/v1/me/season/<race_id>")
+    def me_season_delete(race_id: str):
+        check_same_origin(request)
+        user_id = auth_verifier.authenticate_request(request)
+        with write_session(engine) as session:
+            return jsonify(delete_saved_race(session, user_id, race_id))
 
     @app.get("/")
     def index():

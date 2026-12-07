@@ -70,4 +70,38 @@ describe('FilterSidebar', () => {
     fireEvent.click(openBtn);
     expect(props.onToggleOpen).toHaveBeenCalledWith(true);
   });
+
+  it('shows My Season filter toggle only when authenticated', () => {
+    const onToggleSavedOnly = vi.fn();
+    const { rerender } = renderSidebar({ isAuthenticated: false, onToggleSavedOnly });
+    expect(screen.queryByRole('button', { name: /Ma saison uniquement/i })).toBeNull();
+
+    rerender(
+      <FilterSidebar
+        open={true}
+        onToggleOpen={vi.fn()}
+        filters={{ ...initialFilters(), disciplines: ['road'] }}
+        setFilters={vi.fn()}
+        options={{ categories: [{ code: 'elite', label: 'Élite' }] }}
+        optionsError={false}
+        retryOptions={vi.fn()}
+        chooseCenter={false}
+        setChooseCenter={vi.fn()}
+        status="ready"
+        total={2}
+        hasCustomFilters={true}
+        onReset={vi.fn()}
+        onRefresh={vi.fn()}
+        isAuthenticated={true}
+        savedOnly={false}
+        onToggleSavedOnly={onToggleSavedOnly}
+        savedCount={4}
+      />,
+    );
+
+    const toggle = screen.getByRole('button', { name: /Ma saison uniquement/i });
+    expect(toggle.textContent).toContain('4');
+    fireEvent.click(toggle);
+    expect(onToggleSavedOnly).toHaveBeenCalledWith(true);
+  });
 });

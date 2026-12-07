@@ -13,6 +13,7 @@ const readJson = rel => JSON.parse(readFileSync(pathResolve(root, rel), 'utf8'))
 
 const catalogSchema = readJson('contracts/catalog.schema.json');
 const optionsSchema = readJson('contracts/catalog-options.schema.json');
+const seasonSchema = readJson('contracts/season.schema.json');
 const openapi = readJson('contracts/openapi.json');
 
 const sampleRace = {
@@ -42,11 +43,20 @@ const sampleRace = {
 test('V2 schemas and OpenAPI endpoints are structurally valid', () => {
   checkSchema(catalogSchema);
   checkSchema(optionsSchema);
+  checkSchema(seasonSchema);
   assert.equal(openapi.openapi, '3.1.0');
   assert.deepEqual(
     Object.keys(openapi.paths).sort(),
-    ['/api/v1/catalog/options', '/api/v1/races', '/api/v1/races/{race_id}'],
+    [
+      '/api/v1/auth/config',
+      '/api/v1/catalog/options',
+      '/api/v1/me/season',
+      '/api/v1/me/season/{race_id}',
+      '/api/v1/races',
+      '/api/v1/races/{race_id}',
+    ],
   );
+  assert.equal(openapi.components.securitySchemes.BearerAuth.type, 'http');
 });
 
 test('RacePage and CatalogOptions accept valid V2 payloads', () => {
@@ -148,5 +158,71 @@ test('Geography and filter schemas enforce exclusive modes and bounds', () => {
       catalogSchema,
     ),
     false,
+  );
+});
+
+test('AuthConfig and My Season payloads validate strictly', () => {
+  assert.equal(
+    valid(
+      seasonSchema.$defs.AuthConfig,
+      {
+        contract_version: '2.0.0',
+        enabled: true,
+        base_url: 'https://ep-demo.neonauth.eu-central-1.aws.neon.tech/neondb/auth',
+        providers: { email_password: true, google: true },
+      },
+      seasonSchema,
+    ),
+    true,
+  );
+  assert.equal(
+    valid(
+      seasonSchema.$defs.SaveRaceInput,
+      { status: 'registered', note: 'Objectif top 10' },
+      seasonSchema,
+    ),
+    true,
+  );
+  assert.equal(
+    valid(seasonSchema.$defs.SaveRaceInput, { status: 'unknown' }, seasonSchema),
+    false,
+  );
+  assert.equal(
+    valid(seasonSchema.$defs.SaveRaceInput, { note: 'x'.repeat(501) }, seasonSchema),
+    false,
+  );
+  assert.equal(
+    valid(seasonSchema.$defs.SaveRaceInput, { status: 'planned', extra: 1 }, seasonSchema),
+    false,
+  );
+  assert.equal(
+    valid(
+      seasonSchema,
+      {
+        contract_version: '2.0.0',
+        total: 1,
+        counts: { interested: 0, planned: 1, registered: 0, completed: 0 },
+        items: [
+          {
+            race_id: sampleRace.id,
+            status: 'planned',
+            note: 'Reconnaissance samedi',
+            created_at: '2026-05-01T10:00:00+00:00',
+            updated_at: '2026-05-01T10:05:00+00:00',
+            race: sampleRace,
+          },
+        ],
+      },
+      seasonSchema,
+    ),
+    true,
+  );
+  assert.equal(
+    valid(
+      seasonSchema.$defs.DeleteResult,
+      { contract_version: '2.0.0', deleted: true, race_id: sampleRace.id },
+      seasonSchema,
+    ),
+    true,
   );
 });

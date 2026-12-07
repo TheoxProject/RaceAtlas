@@ -41,7 +41,9 @@ def database():
 def session(database):
     """Provide a clean SQLAlchemy session with all V2 tables truncated before each test."""
     with database.begin() as connection:
-        connection.execute(text("TRUNCATE race_category, race, category, commune CASCADE"))
+        connection.execute(
+            text("TRUNCATE saved_race, race_category, race, category, commune CASCADE")
+        )
     with Session(database) as db_session:
         yield db_session
         db_session.rollback()
