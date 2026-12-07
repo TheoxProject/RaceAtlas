@@ -1,6 +1,6 @@
 # Héberger RaceAtlas sur Render et Neon
 
-Le [Blueprint](../../ops/render.yaml) décrit un Web Service Render Free nommé `raceatlas`, en région Frankfurt, relié à PostgreSQL sur Neon. Les déploiements automatiques et les previews de PR sont désactivés. Créer, déployer ou modifier les services distants exige l’autorisation du propriétaire. La carte, le calendrier et le catalogue sont accessibles sans mot de passe partagé. Les API personnelles exigent une session.
+Le [Blueprint](../../render.yaml) décrit un Web Service Render Free nommé `raceatlas`, en région Frankfurt, relié à PostgreSQL sur Neon. Les déploiements automatiques sur `main` se déclenchent après validation des checks CI (`autoDeployTrigger: checksPass`) et les previews de PR sont désactivées. La carte, le calendrier et le catalogue V2 sont publics en lecture seule.
 
 ## Commandes du service
 
@@ -15,14 +15,12 @@ Le build et le démarrage n’exécutent ni migration, ni seed, ni synchronisati
 | Variable | Exigence |
 |---|---|
 | `RACEATLAS_ENV` | `production` |
-| `DATABASE_URL` | URL complète `postgresql+psycopg` avec hôte, base et identifiants, fournie à Render comme secret |
+| `DATABASE_URL` | URL complète `postgresql+psycopg` sur l'endpoint poolé Neon (`-pooler`) avec le rôle lecture seule `raceatlas_web`, fournie à Render comme secret |
 | Paramètres TLS de l’URL | `sslmode=verify-full&sslrootcert=/etc/ssl/certs/ca-certificates.crt`. Le fichier de CA doit être absolu, lisible et non vide. |
 | `PORT` | Fourni par Render. Le lanceur exige une valeur valide et écarte les ports réservés. |
-| `MIGRATION_DATABASE_URL` | URL Neon directe réservée à une session de maintenance autorisée, avec les mêmes exigences TLS. |
+| `MIGRATION_DATABASE_URL` | URL Neon directe du rôle propriétaire (`neondb_owner`) réservée aux sessions de maintenance autorisées, avec les mêmes exigences TLS. |
 
 Le lanceur vérifie ces réglages avant de créer l’application. La vérification du certificat et du nom du serveur PostgreSQL a lieu lors de la connexion. Une erreur de configuration ne doit afficher ni URL ni identifiants. [Exemple d’environnement](../../.env.example) · [Connexion Neon sécurisée](https://neon.com/docs/connect/connect-securely)
-
-L’activation des comptes exige aussi leur configuration serveur et une `APP_BASE_URL` égale à l’origine HTTPS du site. Cette origine sert aux liens de confirmation et de réinitialisation. [Configuration des comptes](../lot-7/resend-guide.md)
 
 ## Migrations et contrôle du service
 
