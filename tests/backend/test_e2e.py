@@ -1,4 +1,4 @@
-"""Playwright Chromium E2E tests for the full-screen V2 map, toolbar, drawer, and calendar."""
+"""Playwright Chromium E2E tests for V2 map, left panel, period slider, map switcher, calendar."""
 
 import threading
 
@@ -34,8 +34,8 @@ def open_atlas(page, server, *, now="2026-05-10T10:00:00Z"):
 
 
 @pytest.mark.e2e
-def test_fullscreen_map_floating_filters_and_multi_start_drawer(seeded, server):
-    """Verify full-screen map, floating popovers preserving camera, and multi-start drawer."""
+def test_fullscreen_map_left_panel_filters_and_multi_start_drawer(seeded, server):
+    """Verify full-screen map, retractable left panel preserving camera, and multi-start drawer."""
     with sync_playwright() as playwright:
         browser = launch(playwright)
         page = browser.new_page(viewport={"width": 1280, "height": 800}, timezone_id="Europe/Paris")
@@ -46,18 +46,24 @@ def test_fullscreen_map_floating_filters_and_multi_start_drawer(seeded, server):
         assert box["height"] == 800
         assert page.locator(".race-drawer").count() == 0
 
+        sidebar = page.locator(".filter-sidebar")
+        expect(sidebar).to_be_visible()
+
         initial_camera = camera(page)
 
-        # Open Disciplines popover and filter by Road
-        page.get_by_role("button", name="Disciplines").click()
-        expect(page.get_by_role("dialog", name="Disciplines et types")).to_be_visible()
+        # Disciplines accordion is open by default: filter by Road and search "Thonon"
         page.get_by_label("Route").check()
-        page.keyboard.press("Escape")
-
-        # Filter by search query "Thonon" and verify map camera stayed unchanged
         page.get_by_placeholder("Course, commune ou club…").fill("Thonon")
         expect(page.locator(".count-pill")).to_contain_text("3 départs")
         assert camera(page) == initial_camera
+
+        # Collapse panel to compact pill with active badge, then re-expand
+        page.get_by_role("button", name="Réduire les filtres").click()
+        expect(page.locator(".filter-sidebar")).to_have_count(0)
+        open_pill_btn = page.get_by_role("button", name="Filtres 2")
+        expect(open_pill_btn).to_be_visible()
+        open_pill_btn.click()
+        expect(sidebar).to_be_visible()
 
         # Click the Thonon commune marker (3 starts) and inspect grouped drawer + detail
         thonon_marker = page.locator(".race-marker", has_text="3").first
@@ -78,23 +84,41 @@ def test_fullscreen_map_floating_filters_and_multi_start_drawer(seeded, server):
 
 
 @pytest.mark.e2e
-def test_terrain_summit_mode_and_calendar_navigation(seeded, server):
-    """Verify Altitude/Summit 3D switch and full-viewport monthly calendar with start times."""
+def test_period_slider_map_type_switcher_and_calendar_navigation(seeded, server):
+    """Verify top period slider, bottom-right map type & 3D switcher, and calendar auto-collapse."""
     with sync_playwright() as playwright:
         browser = launch(playwright)
         page = browser.new_page(viewport={"width": 1280, "height": 800}, timezone_id="Europe/Paris")
         open_atlas(page, server, now="2026-12-07T12:00:00Z")
 
+        initial_camera = camera(page)
+        page.get_by_role("button", name="Mois").click()
+        expect(page.locator(".period-readout")).to_contain_text("Décembre 2026")
+        assert camera(page) == initial_camera
+
         limit_software_map_framebuffer(page)
-        page.get_by_role("button", name="▲ Summit 3D").click()
+
+        # Open bottom-right MapTypeSwitcher, enable Summit 3D, and switch basemap styles
+        page.get_by_role("button", name="Type de carte").click()
+        dialog = page.get_by_role("dialog", name="Type de carte et relief")
+        expect(dialog).to_be_visible()
+
+        dialog.get_by_role("button", name="▲ Summit 3D").click()
         expect(page.locator(".map-canvas")).to_have_attribute("data-terrain", "summit")
         page.wait_for_function(
             "() => JSON.parse(document.querySelector('.map-canvas').dataset.camera).pitch === 60",
             timeout=20000,
         )
 
-        # Switch to Calendar view (December 2026 has Vaulx-en-Velin multi-start CX on Dec 13)
+        dialog.get_by_role("button", name="Satellite IGN").click()
+        expect(page.locator(".map-canvas")).to_have_attribute("data-basemap", "satellite")
+        expect(page.locator(".map-attribution")).to_contain_text("IGN / Géoplateforme")
+        expect(page.locator(".race-marker").first).to_be_visible(timeout=10000)
+
+        # Switch to Calendar view: left panel auto-collapses and December 2026 starts render
         page.get_by_role("button", name="Calendrier").click()
+        expect(page.locator(".filter-sidebar")).to_have_count(0)
+        expect(page.locator(".filter-collapsed-pill")).to_be_visible()
         calendar = page.locator(".calendar-overlay")
         expect(calendar).to_be_visible()
         expect(calendar).to_contain_text("Décembre 2026")

@@ -1,13 +1,13 @@
 /**
- * Full-viewport MapLibre GL JS canvas supporting 2.5D/3D terrain and commune clusters.
+ * Full-viewport MapLibre GL JS canvas supporting 2.5D/3D terrain, keyless basemaps, and commune clusters.
  */
 import { useEffect, useRef, useState } from 'react';
 import maplibregl from 'maplibre-gl';
 import 'maplibre-gl/dist/maplibre-gl.css';
 import { buildCommuneGeoJson, groupRacesByCommune } from '../utils/mapGroups.js';
+import { DEFAULT_BASEMAP, getMapStyle } from '../utils/mapStyles.js';
 import { neutralStyle, raceStyles } from '../utils/raceStyles.js';
 
-const STYLE_URL = 'https://tiles.openfreemap.org/styles/liberty';
 const DEM_URL = 'https://tiles.mapterhorn.com/tilejson.json';
 const EMPTY_COLLECTION = { type: 'FeatureCollection', features: [] };
 const POINT_STYLE_EXPR = [
@@ -21,6 +21,7 @@ export function MapView({
   races,
   mode,
   setMode,
+  basemap = DEFAULT_BASEMAP,
   onReliefError,
   onSelectCommune,
   chooseCenter,
@@ -30,11 +31,13 @@ export function MapView({
   const containerRef = useRef(null);
   const mapRef = useRef(null);
   const latestRef = useRef({});
+  const appliedBasemapRef = useRef(basemap);
+  const terrainFailedRef = useRef(false);
   const [warning, setWarning] = useState('');
   const [ready, setReady] = useState(false);
 
   useEffect(() => {
-    latestRef.current = { onSelectCommune, chooseCenter, onPickCenter, visible };
+    latestRef.current = { onSelectCommune, chooseCenter, onPickCenter, visible, races, mode };
   });
 
   useEffect(() => {
@@ -45,9 +48,11 @@ export function MapView({
     let markerSignature = '';
 
     const failTerrain = () => {
-      if (!map?.getSource('elevation')) return;
-      map.setTerrain(null);
-      if (map.getLayer('relief')) map.setLayoutProperty('relief', 'visibility', 'none');
+      terrainFailedRef.current = true;
+      if (map?.getSource('elevation') || map?.getSource('terrain-elevation')) {
+        map.setTerrain(null);
+        if (map.getLayer('relief')) map.setLayoutProperty('relief', 'visibility', 'none');
+      }
       setMode('altitude');
       onReliefError(true);
       setWarning('Le relief est indisponible. La carte et les courses restent accessibles.');
@@ -56,7 +61,7 @@ export function MapView({
     try {
       map = new maplibregl.Map({
         container: containerRef.current,
-        style: STYLE_URL,
+        style: getMapStyle(appliedBasemapRef.current).style,
         center: [4.9, 45.45],
         zoom: 6.8,
         pitch: 35,
@@ -94,57 +99,6 @@ export function MapView({
 
       map.on('webglcontextlost', () => {
         setWarning('L’affichage de la carte est interrompu. Consultez les courses via la liste.');
-      });
-
-      map.once('style.load', () => {
-        if (!active) return;
-        map.addSource('elevation', {
-          type: 'raster-dem',
-          url: DEM_URL,
-          tileSize: 512,
-          encoding: 'terrarium',
-          attribution: '© Mapterhorn',
-        });
-        map.addLayer({
-          id: 'relief',
-          type: 'hillshade',
-          source: 'elevation',
-          paint: {
-            'hillshade-exaggeration': 0.35,
-            'hillshade-shadow-color': '#4d5e57',
-            'hillshade-highlight-color': '#fff8e8',
-          },
-        });
-        map.addSource('communes', {
-          type: 'geojson',
-          data: EMPTY_COLLECTION,
-          cluster: true,
-          clusterRadius: 52,
-          clusterMaxZoom: 11,
-          clusterProperties: {
-            race_count: ['+', ['get', 'race_count']],
-            style_min: ['min', ['get', 'style_min']],
-            style_max: ['max', ['get', 'style_max']],
-          },
-        });
-        map.addLayer({
-          id: 'race-points',
-          type: 'circle',
-          source: 'communes',
-          paint: {
-            'circle-radius': 12,
-            'circle-color': [
-              'match',
-              POINT_STYLE_EXPR,
-              ...raceStyles.flatMap(({ id, color }) => [id, color]),
-              neutralStyle.color,
-            ],
-            'circle-stroke-width': 3,
-            'circle-stroke-color': '#ffffff',
-          },
-        });
-        setReady(true);
-        containerRef.current.dataset.ready = 'true';
       });
 
       const renderMarkers = () => {
@@ -235,6 +189,89 @@ export function MapView({
         }
       };
 
+      const setupStyleOverlays = () => {
+        if (!active) return;
+        markerSignature = '';
+        if (!terrainFailedRef.current) {
+          if (!map.getSource('elevation')) {
+            map.addSource('elevation', {
+              type: 'raster-dem',
+              url: DEM_URL,
+              tileSize: 512,
+              encoding: 'terrarium',
+              attribution: '© Mapterhorn',
+            });
+          }
+          if (!map.getLayer('relief')) {
+            map.addLayer({
+              id: 'relief',
+              type: 'hillshade',
+              source: 'elevation',
+              paint: {
+                'hillshade-exaggeration': 0.35,
+                'hillshade-shadow-color': '#4d5e57',
+                'hillshade-highlight-color': '#fff8e8',
+              },
+            });
+          }
+          if (latestRef.current.mode === 'summit') {
+            if (!map.getSource('terrain-elevation')) {
+              map.addSource('terrain-elevation', {
+                type: 'raster-dem',
+                url: DEM_URL,
+                tileSize: 512,
+                encoding: 'terrarium',
+                attribution: '© Mapterhorn',
+              });
+            }
+            map.setTerrain({ source: 'terrain-elevation', exaggeration: 1.3 });
+          }
+        }
+        const initialGeoJson = latestRef.current.races
+          ? buildCommuneGeoJson(groupRacesByCommune(latestRef.current.races))
+          : EMPTY_COLLECTION;
+        if (!map.getSource('communes')) {
+          map.addSource('communes', {
+            type: 'geojson',
+            data: initialGeoJson,
+            cluster: true,
+            clusterRadius: 52,
+            clusterMaxZoom: 11,
+            clusterProperties: {
+              race_count: ['+', ['get', 'race_count']],
+              style_min: ['min', ['get', 'style_min']],
+              style_max: ['max', ['get', 'style_max']],
+            },
+          });
+        }
+        if (!map.getLayer('race-points')) {
+          map.addLayer({
+            id: 'race-points',
+            type: 'circle',
+            source: 'communes',
+            paint: {
+              'circle-radius': 12,
+              'circle-color': [
+                'match',
+                POINT_STYLE_EXPR,
+                ...raceStyles.flatMap(({ id, color }) => [id, color]),
+                neutralStyle.color,
+              ],
+              'circle-stroke-width': 3,
+              'circle-stroke-color': '#ffffff',
+            },
+          });
+        }
+        setWarning('');
+        setReady(true);
+        if (containerRef.current) {
+          containerRef.current.dataset.ready = 'true';
+          containerRef.current.dataset.basemap = appliedBasemapRef.current;
+        }
+        renderMarkers();
+      };
+
+      map.on('style.load', setupStyleOverlays);
       map.on('render', renderMarkers);
       map.on('click', event => {
         if (latestRef.current.chooseCenter) {
@@ -265,25 +302,38 @@ export function MapView({
 
   useEffect(() => {
     if (!ready || !mapRef.current) return;
+    const source = mapRef.current.getSource('communes');
+    if (!source) return;
     const groups = groupRacesByCommune(races);
-    mapRef.current.getSource('communes').setData(buildCommuneGeoJson(groups));
+    source.setData(buildCommuneGeoJson(groups));
   }, [races, ready]);
+
+  useEffect(() => {
+    if (!ready || !mapRef.current || appliedBasemapRef.current === basemap) return;
+    appliedBasemapRef.current = basemap;
+    if (containerRef.current) {
+      containerRef.current.dataset.basemap = basemap;
+    }
+    mapRef.current.setStyle(getMapStyle(basemap).style);
+  }, [basemap, ready]);
 
   useEffect(() => {
     if (!ready || !mapRef.current) return;
     const map = mapRef.current;
     containerRef.current.dataset.terrain = mode;
     if (mode === 'summit') {
-      if (!map.getSource('terrain-elevation')) {
-        map.addSource('terrain-elevation', {
-          type: 'raster-dem',
-          url: DEM_URL,
-          tileSize: 512,
-          encoding: 'terrarium',
-          attribution: '© Mapterhorn',
-        });
+      if (!terrainFailedRef.current && map.isStyleLoaded()) {
+        if (!map.getSource('terrain-elevation')) {
+          map.addSource('terrain-elevation', {
+            type: 'raster-dem',
+            url: DEM_URL,
+            tileSize: 512,
+            encoding: 'terrarium',
+            attribution: '© Mapterhorn',
+          });
+        }
+        map.setTerrain({ source: 'terrain-elevation', exaggeration: 1.3 });
       }
-      map.setTerrain({ source: 'terrain-elevation', exaggeration: 1.3 });
       map.easeTo({ pitch: 60, duration: 500 });
     } else {
       map.setTerrain(null);
@@ -299,6 +349,8 @@ export function MapView({
     }
   }, [visible, ready]);
 
+  const styleMeta = getMapStyle(basemap);
+
   return (
     <>
       <div
@@ -312,17 +364,29 @@ export function MapView({
       )}
       <div className="map-attribution">
         <span>
-          <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">
-            © OpenStreetMap
-          </a>{' '}
-          ·{' '}
-          <a href="https://openmaptiles.org/" target="_blank" rel="noreferrer">
-            OpenMapTiles
-          </a>{' '}
-          ·{' '}
-          <a href="https://openfreemap.org/" target="_blank" rel="noreferrer">
-            OpenFreeMap
-          </a>{' '}
+          {styleMeta.attribution === 'ign' ? (
+            <a
+              href="https://geoservices.ign.fr/services-web-decouverte"
+              target="_blank"
+              rel="noreferrer"
+            >
+              © IGN / Géoplateforme
+            </a>
+          ) : (
+            <>
+              <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">
+                © OpenStreetMap
+              </a>{' '}
+              ·{' '}
+              <a href="https://openmaptiles.org/" target="_blank" rel="noreferrer">
+                OpenMapTiles
+              </a>{' '}
+              ·{' '}
+              <a href="https://openfreemap.org/" target="_blank" rel="noreferrer">
+                OpenFreeMap
+              </a>
+            </>
+          )}{' '}
           ·{' '}
           <a href="https://mapterhorn.com/attribution" target="_blank" rel="noreferrer">
             © Mapterhorn

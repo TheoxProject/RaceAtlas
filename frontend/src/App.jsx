@@ -1,17 +1,23 @@
 /**
- * Top-level RaceAtlas V2 application composing full-screen map, toolbar, calendar, and drawer.
+ * Top-level RaceAtlas V2 application composing full-screen map, retractable left panel, period slider, calendar, and drawer.
  */
 import { useState } from 'react';
 import { CalendarView } from './components/CalendarView.jsx';
-import { FloatingToolbar } from './components/FloatingToolbar.jsx';
+import { FilterSidebar } from './components/FilterSidebar.jsx';
 import { MapControls } from './components/MapControls.jsx';
 import { MapView } from './components/MapView.jsx';
+import { PeriodSlider } from './components/PeriodSlider.jsx';
 import { RaceDrawer } from './components/RaceDrawer.jsx';
 import { useCatalog } from './hooks/useCatalog.js';
 import { projectCalendar, selectCalendarMonth } from './utils/calendar.js';
 import { formatDate } from './utils/dates.js';
+import { DEFAULT_BASEMAP } from './utils/mapStyles.js';
 
 const EMPTY_LIST = [];
+
+function isDesktopViewport() {
+  return typeof window === 'undefined' || window.innerWidth >= 768;
+}
 
 export function App() {
   const {
@@ -30,8 +36,10 @@ export function App() {
 
   const [view, setView] = useState('map');
   const [mode, setMode] = useState('altitude');
+  const [basemap, setBasemap] = useState(DEFAULT_BASEMAP);
   const [terrainFailed, setTerrainFailed] = useState(false);
   const [chooseCenter, setChooseCenter] = useState(false);
+  const [panelOpen, setPanelOpen] = useState(isDesktopViewport);
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [drawerTitle, setDrawerTitle] = useState(null);
   const [scopedIds, setScopedIds] = useState(null);
@@ -89,6 +97,7 @@ export function App() {
   const handleSwitchView = nextView => {
     if (nextView === 'calendar') {
       setPeriod(selectCalendarMonth);
+      setPanelOpen(false);
     }
     setView(nextView);
   };
@@ -103,6 +112,9 @@ export function App() {
       },
     }));
     setChooseCenter(false);
+    if (isDesktopViewport()) {
+      setPanelOpen(true);
+    }
   };
 
   const handleReset = () => {
@@ -114,26 +126,62 @@ export function App() {
 
   return (
     <main className="atlas-shell">
-      <FloatingToolbar
-        period={period}
-        setPeriod={setPeriod}
-        filters={filters}
-        setFilters={setFilters}
-        options={options}
-        optionsError={optionsError}
-        retryOptions={retryOptions}
-        chooseCenter={chooseCenter}
-        setChooseCenter={next => {
-          setChooseCenter(next);
-          if (next) setView('map');
-        }}
-        view={view}
-        onSwitchView={handleSwitchView}
-        status={state.status}
-        total={data?.total ?? 0}
-        hasCustomFilters={hasCustomFilters}
-        onReset={handleReset}
-      />
+      <header className="atlas-hud" aria-label="Navigation et filtres des courses">
+        <div className="hud-left">
+          <FilterSidebar
+            open={panelOpen}
+            onToggleOpen={setPanelOpen}
+            filters={filters}
+            setFilters={setFilters}
+            options={options}
+            optionsError={optionsError}
+            retryOptions={retryOptions}
+            chooseCenter={chooseCenter}
+            setChooseCenter={next => {
+              setChooseCenter(next);
+              if (next) setView('map');
+            }}
+            status={state.status}
+            total={data?.total ?? 0}
+            hasCustomFilters={hasCustomFilters}
+            onReset={handleReset}
+            onRefresh={refresh}
+          />
+        </div>
+
+        <div className="hud-center">
+          <PeriodSlider period={period} setPeriod={setPeriod} />
+        </div>
+
+        <div className="hud-right">
+          <div className="hud-view-card">
+            <div className="segmented" role="group" aria-label="Vue des courses">
+              {[
+                ['map', 'Carte'],
+                ['calendar', 'Calendrier'],
+              ].map(([value, label]) => (
+                <button
+                  key={value}
+                  type="button"
+                  aria-pressed={view === value}
+                  onClick={() => handleSwitchView(value)}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+
+            <button
+              type="button"
+              className="hud-list-btn"
+              aria-expanded={drawerOpen}
+              onClick={handleToggleDrawer}
+            >
+              Liste <span className="hud-list-badge">{data?.total ?? 0}</span>
+            </button>
+          </div>
+        </div>
+      </header>
 
       <div className="map-layer" hidden={view !== 'map'}>
         <MapView
@@ -141,6 +189,7 @@ export function App() {
           races={items}
           mode={mode}
           setMode={setMode}
+          basemap={basemap}
           onReliefError={setTerrainFailed}
           onSelectCommune={handleSelectCommune}
           chooseCenter={chooseCenter}
@@ -152,10 +201,8 @@ export function App() {
             mode={mode}
             setMode={setMode}
             terrainFailed={terrainFailed}
-            drawerOpen={drawerOpen}
-            onToggleDrawer={handleToggleDrawer}
-            total={data?.total ?? 0}
-            onRefresh={refresh}
+            basemap={basemap}
+            setBasemap={setBasemap}
           />
         )}
 

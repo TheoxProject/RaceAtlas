@@ -3,9 +3,9 @@
  */
 .race-drawer {
   position: fixed;
-  top: 84px;
+  top: 72px;
   right: 14px;
-  bottom: 36px;
+  bottom: 96px;
   z-index: var(--z-drawer);
   width: min(410px, calc(100vw - 28px));
   display: flex;

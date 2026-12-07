@@ -91,6 +91,35 @@ export function changePeriod(period, patch) {
 }
 
 /**
+ * Step the active period backward (-1) or forward (+1) according to its granularity.
+ */
+export function stepPeriod(period, delta) {
+  const step = delta < 0 ? -1 : 1;
+  if (period.mode === 'year') {
+    const year = Math.min(2200, Math.max(1900, period.year + step));
+    return changePeriod(period, { year });
+  }
+  if (period.mode === 'month') {
+    const totalMonths = period.year * 12 + (period.month - 1) + step;
+    const rawYear = Math.floor(totalMonths / 12);
+    if (rawYear < 1900) return changePeriod(period, { year: 1900, month: 1 });
+    if (rawYear > 2200) return changePeriod(period, { year: 2200, month: 12 });
+    return changePeriod(period, { year: rawYear, month: (totalMonths % 12) + 1 });
+  }
+  const isoYear = period.isoYear ?? period.year;
+  let nextWeek = period.week + step;
+  let nextIsoYear = isoYear;
+  if (nextWeek < 1) {
+    nextIsoYear = Math.max(1900, isoYear - 1);
+    nextWeek = nextIsoYear === isoYear ? 1 : weeksInYear(nextIsoYear);
+  } else if (nextWeek > weeksInYear(isoYear)) {
+    nextIsoYear = Math.min(2200, isoYear + 1);
+    nextWeek = nextIsoYear === isoYear ? weeksInYear(isoYear) : 1;
+  }
+  return changePeriod(period, { isoYear: nextIsoYear, week: nextWeek });
+}
+
+/**
  * Compute inclusive [from, to] ISO date bounds for the active period mode.
  */
 export function periodRange(period) {
