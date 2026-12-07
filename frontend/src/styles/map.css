@@ -1,0 +1,235 @@
+/**
+ * Full-viewport MapLibre canvas, markers, bottom controls, status banners, and attribution.
+ */
+.atlas-shell {
+  position: relative;
+  width: 100vw;
+  height: 100dvh;
+  overflow: hidden;
+}
+
+.map-layer {
+  position: absolute;
+  inset: 0;
+  z-index: var(--z-map);
+}
+
+.map-canvas {
+  position: absolute;
+  inset: 0;
+  outline: 0;
+}
+
+.map-canvas.choosing-center canvas {
+  cursor: crosshair !important;
+}
+
+.race-marker {
+  border: 3px solid #fff;
+  border-radius: 50%;
+  height: 36px;
+  min-width: 36px;
+  display: grid;
+  place-items: center;
+  padding: 0 6px;
+  background: var(--race-type-color, var(--orange));
+  color: #fff;
+  font-size: 12px;
+  font-weight: 800;
+  box-shadow: 0 4px 12px rgba(17, 31, 55, 0.28);
+}
+
+.cluster-marker {
+  height: 44px;
+  min-width: 44px;
+  border: 4px solid rgba(255, 255, 255, 0.85);
+  background: var(--navy);
+  color: #fff;
+}
+
+.map-bottom-bar {
+  position: fixed;
+  left: 14px;
+  bottom: 36px;
+  z-index: var(--z-overlay);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 8px;
+  max-width: calc(100vw - 80px);
+}
+
+.terrain-switch {
+  display: inline-flex;
+  padding: 4px;
+  background: var(--surface-glass-strong);
+  backdrop-filter: blur(12px);
+  border: 1px solid rgba(255, 255, 255, 0.8);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-md);
+}
+
+.terrain-switch button {
+  background: transparent;
+  color: var(--ink-muted);
+  font-size: 12px;
+  padding: 8px 11px;
+}
+
+.terrain-switch button[aria-pressed='true'] {
+  background: var(--navy);
+  color: #fff;
+}
+
+.terrain-switch small {
+  font-size: 9px;
+  opacity: 0.72;
+  margin-left: 3px;
+}
+
+.map-action-btn {
+  background: var(--surface-glass-strong);
+  color: var(--ink);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-md);
+  font-size: 12px;
+  padding: 10px 13px;
+}
+
+.legend-anchor {
+  position: relative;
+}
+
+.legend-card {
+  position: absolute;
+  left: 0;
+  bottom: calc(100% + 10px);
+  width: min(320px, calc(100vw - 28px));
+  padding: 14px;
+  background: var(--surface-glass-strong);
+  backdrop-filter: blur(12px);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-lg);
+}
+
+.legend-list {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px 10px;
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+
+.legend-item {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 11px;
+}
+
+.legend-swatch {
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+  background: var(--race-type-color);
+  flex-shrink: 0;
+}
+
+.center-banner {
+  position: fixed;
+  bottom: 96px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: var(--z-overlay);
+  background: var(--navy);
+  color: #fff;
+  padding: 10px 16px;
+  border-radius: var(--radius-pill);
+  font-size: 12px;
+  box-shadow: var(--shadow-lg);
+  max-width: calc(100vw - 28px);
+}
+
+.map-warning {
+  position: fixed;
+  left: 14px;
+  bottom: 92px;
+  z-index: var(--z-overlay);
+  max-width: 340px;
+  padding: 10px 13px;
+  background: var(--warning-bg);
+  color: var(--warning-ink);
+  border: 1px solid #ead8a7;
+  border-radius: var(--radius-sm);
+  font-size: 12px;
+}
+
+.status-card {
+  position: fixed;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  z-index: var(--z-overlay);
+  width: min(380px, calc(100vw - 28px));
+  padding: 22px;
+  background: var(--surface-glass-strong);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-lg);
+}
+
+.status-card h2 {
+  font-size: 18px;
+  margin-bottom: 8px;
+}
+
+.status-card p {
+  font-size: 13px;
+  color: var(--ink-muted);
+  margin-bottom: 14px;
+}
+
+.status-card button {
+  background: var(--orange);
+  color: var(--navy);
+}
+
+.map-attribution {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: var(--z-overlay);
+  display: flex;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 5px 12px;
+  background: rgba(255, 255, 255, 0.9);
+  font-size: 10px;
+  color: var(--ink-muted);
+}
+
+.map-attribution a {
+  text-decoration: none;
+}
+
+.maplibregl-ctrl-bottom-right {
+  bottom: 34px !important;
+  right: 10px !important;
+}
+
+@media (max-width: 640px) {
+  .map-bottom-bar {
+    left: 10px;
+    bottom: 42px;
+  }
+
+  .maplibregl-ctrl-bottom-right {
+    bottom: 92px !important;
+    right: 6px !important;
+  }
+}

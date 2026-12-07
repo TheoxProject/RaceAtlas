@@ -1,4 +1,4 @@
-"""Public hosting entry point; running it never migrates or seeds a database."""
+"""Production Waitress server entry point with strict TLS and environment preflight."""
 
 import os
 from pathlib import Path
@@ -11,10 +11,11 @@ from raceatlas import create_app
 
 
 class HostingConfigError(RuntimeError):
-    """A startup error whose message contains variable names, never their secret values."""
+    """Startup configuration error exposing variable names, never secret values."""
 
 
-def load_port(environ=None):
+def load_port(environ=None) -> int:
+    """Validate production environment, verified TLS database URL, and listen port."""
     values = os.environ if environ is None else environ
     if values.get("RACEATLAS_ENV") != "production":
         raise HostingConfigError("Public hosting requires RACEATLAS_ENV=production.")
@@ -58,7 +59,8 @@ def load_port(environ=None):
     return port
 
 
-def main():
+def main() -> None:
+    """Start the Waitress WSGI server after passing production preflight checks."""
     try:
         port = load_port()
     except HostingConfigError as exc:

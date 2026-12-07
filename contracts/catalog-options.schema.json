@@ -1,10 +1,10 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://raceatlas.example.invalid/contracts/catalog-options/1.0.0",
-  "title": "RaceAtlas category filter options",
+  "$id": "https://raceatlas.example.invalid/contracts/catalog-options/2.0.0",
+  "title": "RaceAtlas V2 catalog options",
   "type": "object",
   "properties": {
-    "contract_version": { "const": "1.0.0" },
+    "contract_version": { "const": "2.0.0" },
     "categories": {
       "type": "array",
       "items": {
@@ -16,8 +16,59 @@
         "required": ["code", "label"],
         "additionalProperties": false
       }
+    },
+    "disciplines": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "code": { "enum": ["road", "track", "cyclocross", "gravel", "mtb"] },
+          "label": { "type": "string", "minLength": 1 }
+        },
+        "required": ["code", "label"],
+        "additionalProperties": false
+      }
+    },
+    "race_types": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "enum": [
+              "road_race",
+              "time_trial",
+              "hill_climb",
+              "track",
+              "gravel_race",
+              "xco",
+              "enduro",
+              "downhill",
+              "cyclocross"
+            ]
+          },
+          "discipline": { "enum": ["road", "track", "cyclocross", "gravel", "mtb"] },
+          "label": { "type": "string", "minLength": 1 }
+        },
+        "required": ["code", "discipline", "label"],
+        "additionalProperties": false
+      }
+    },
+    "departments": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "enum": ["01", "03", "07", "15", "26", "38", "42", "43", "63", "69", "73", "74"]
+          },
+          "name": { "type": "string", "minLength": 1 }
+        },
+        "required": ["code", "name"],
+        "additionalProperties": false
+      }
     }
   },
-  "required": ["contract_version", "categories"],
+  "required": ["contract_version", "categories", "disciplines", "race_types", "departments"],
   "additionalProperties": false
 }

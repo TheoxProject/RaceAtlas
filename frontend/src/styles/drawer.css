@@ -1,0 +1,218 @@
+/**
+ * Slide-over right drawer (and mobile bottom sheet) for race lists and start details.
+ */
+.race-drawer {
+  position: fixed;
+  top: 84px;
+  right: 14px;
+  bottom: 36px;
+  z-index: var(--z-drawer);
+  width: min(410px, calc(100vw - 28px));
+  display: flex;
+  flex-direction: column;
+  background: var(--surface-glass-strong);
+  backdrop-filter: blur(16px);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-lg);
+  overflow: hidden;
+}
+
+.drawer-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 15px 18px;
+  border-bottom: 1px solid var(--border);
+  background: var(--surface);
+}
+
+.drawer-title {
+  font-size: 14px;
+  font-weight: 750;
+}
+
+.drawer-body {
+  flex: 1;
+  overflow: auto;
+  padding: 14px 18px 20px;
+}
+
+.race-group {
+  margin-bottom: 18px;
+}
+
+.race-group-heading {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin-bottom: 8px;
+  padding-bottom: 6px;
+  border-bottom: 1px solid var(--border);
+}
+
+.race-group-heading strong {
+  font-size: 13px;
+}
+
+.race-group-heading span {
+  font-size: 11px;
+  color: var(--ink-muted);
+}
+
+.race-card {
+  width: 100%;
+  text-align: left;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 12px 13px;
+  margin-bottom: 8px;
+  background: var(--surface);
+  color: var(--ink);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+}
+
+.race-card:hover:not(:disabled) {
+  border-color: var(--orange);
+  background: #fffdfb;
+  filter: none;
+}
+
+.race-card-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 11px;
+  color: var(--ink-muted);
+}
+
+.race-card-type {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.race-time-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border-radius: var(--radius-pill);
+  background: var(--navy);
+  color: #fff;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.race-card-title {
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 1.35;
+}
+
+.race-card-meta {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 11px;
+  color: var(--ink-muted);
+}
+
+.category-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+
+.category-chip {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 8px;
+  border-radius: var(--radius-pill);
+  background: var(--surface-muted);
+  border: 1px solid var(--border);
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.unlocated-section {
+  margin-top: 18px;
+  padding-top: 14px;
+  border-top: 2px solid var(--orange);
+}
+
+.race-detail h2 {
+  font-size: 21px;
+  line-height: 1.25;
+  margin-bottom: 8px;
+}
+
+.detail-date-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  font-size: 13px;
+  font-weight: 650;
+  margin-bottom: 14px;
+}
+
+.notice {
+  padding: 10px 12px;
+  border-radius: var(--radius-sm);
+  background: var(--warning-bg);
+  color: var(--warning-ink);
+  font-size: 12px;
+  margin: 10px 0;
+}
+
+.notice.danger {
+  background: var(--danger-bg);
+  color: var(--danger-ink);
+}
+
+.race-facts {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+  margin: 16px 0;
+  padding: 14px 0;
+  border-block: 1px solid var(--border);
+}
+
+.race-facts dt {
+  font-size: 11px;
+  color: var(--ink-muted);
+  margin-bottom: 4px;
+}
+
+.race-facts dd {
+  margin: 0;
+  font-size: 12px;
+  font-weight: 650;
+}
+
+.source-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 14px;
+  font-size: 12px;
+  font-weight: 650;
+  color: var(--orange-text);
+}
+
+@media (max-width: 760px) {
+  .race-drawer {
+    top: auto;
+    left: 10px;
+    right: 10px;
+    bottom: 10px;
+    width: auto;
+    height: min(74dvh, 560px);
+  }
+}

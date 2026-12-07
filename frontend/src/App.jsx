@@ -1,114 +1,218 @@
-import { useEffect, useMemo, useState } from 'react';
-import { getJson, groupCommunes, initialFilters, initialPeriod, loadSelection, periodRange } from './catalog.js';
-import { Filters, PeriodControls } from './Filters.jsx';
-import { MapView } from './MapView.jsx';
-import { formatDate, RaceDetails } from './RaceDetails.jsx';
-import { Calendar, CalendarPeriodControls } from './Calendar.jsx';
-import { projectCalendar, selectCalendarMonth } from './calendar.js';
-import { AccountPanel } from './AccountPanel.jsx';
-import { useAccount } from './useAccount.js';
-import { clearAccountAction } from './accountBootstrap.js';
-import { RaceTypeLegend } from './RaceTypeLegend.jsx';
-import { raceStyle, raceStyleLabel } from './raceTypes.js';
+/**
+ * Top-level RaceAtlas V2 application composing full-screen map, toolbar, calendar, and drawer.
+ */
+import { useState } from 'react';
+import { CalendarView } from './components/CalendarView.jsx';
+import { FloatingToolbar } from './components/FloatingToolbar.jsx';
+import { MapControls } from './components/MapControls.jsx';
+import { MapView } from './components/MapView.jsx';
+import { RaceDrawer } from './components/RaceDrawer.jsx';
+import { useCatalog } from './hooks/useCatalog.js';
+import { projectCalendar, selectCalendarMonth } from './utils/calendar.js';
+import { formatDate } from './utils/dates.js';
 
-const emptySelection = [];
+const EMPTY_LIST = [];
 
-function RaceRow({ race, location, onSelect }) {
-  const style = raceStyle(race);
-  return <button className="race-row" onClick={() => onSelect(race.id)}>
-    <span className="race-row-type">
-      <span className="race-type-swatch" style={{ '--race-type-color': style.color }} aria-hidden="true" />
-      {raceStyleLabel(race, style)} · {location}
-    </span>
-    <strong>{race.name}</strong>
-    <span>{formatDate(race.start_date)} <b>↗</b></span>
-  </button>;
-}
+export function App() {
+  const {
+    period,
+    setPeriod,
+    filters,
+    setFilters,
+    options,
+    optionsError,
+    retryOptions,
+    state,
+    refresh,
+    hasCustomFilters,
+    resetFilters,
+  } = useCatalog();
 
-export function App({ initialAccountAction = null }) {
-  const [account, accountController] = useAccount();
-  const [accountOpen, setAccountOpen] = useState(Boolean(initialAccountAction)), [accountAction, setAccountAction] = useState(initialAccountAction);
-  const discardProof = () => { clearAccountAction(accountAction); setAccountAction(null); };
-  const closeAccount = () => { setAccountOpen(false); discardProof(); accountController.cancel(); };
-  const [period, setPeriod] = useState(initialPeriod), [filters, setFilters] = useState(initialFilters);
-  const [mode, setMode] = useState('altitude'), [attempt, setAttempt] = useState(0);
+  const [view, setView] = useState('map');
+  const [mode, setMode] = useState('altitude');
   const [terrainFailed, setTerrainFailed] = useState(false);
-  const [loadedState, setState] = useState({ status: 'loading' }), [options, setOptions] = useState(null), [optionsError, setOptionsError] = useState(false);
-  const [view, setView] = useState('map'), [dayTitle, setDayTitle] = useState(null);
-  const [optionsAttempt, setOptionsAttempt] = useState(0), [filtersOpen, setFiltersOpen] = useState(false), [explore, setExplore] = useState(false);
-  const [selected, setSelected] = useState(null), [groupIds, setGroupIds] = useState(null), [chooseCenter, setChooseCenter] = useState(false);
-  const filter = useMemo(() => ({ ...filters, ...periodRange(period) }), [filters, period]);
-  const state = loadedState.filter === filter && loadedState.attempt === attempt ? loadedState : { status: 'loading' };
-  useEffect(() => {
-    const controller = new AbortController();
-    getJson('/api/v1/catalog/options', controller.signal).then(value => { if (!controller.signal.aborted) { setOptions(value); setOptionsError(false); } }).catch(error => { if (error.name !== 'AbortError') setOptionsError(true); });
-    return () => controller.abort();
-  }, [optionsAttempt]);
-  useEffect(() => {
-    const controller = new AbortController();
-    const timeout = setTimeout(() => {
-      setState({ status: 'loading', filter, attempt }); setSelected(null); setGroupIds(null); setDayTitle(null);
-      loadSelection(filter, controller.signal).then(data => { if (!controller.signal.aborted) setState({ status: 'ready', data, filter, attempt }); }).catch(error => { if (!controller.signal.aborted) setState({ status: 'error', changing: error.status === 409, filter, attempt }); });
-    }, 180);
-    return () => { clearTimeout(timeout); controller.abort(); };
-  }, [filter, attempt]);
+  const [chooseCenter, setChooseCenter] = useState(false);
+  const [drawerOpen, setDrawerOpen] = useState(false);
+  const [drawerTitle, setDrawerTitle] = useState(null);
+  const [scopedIds, setScopedIds] = useState(null);
+  const [selectedId, setSelectedId] = useState(null);
+
   const data = state.data;
-  const items = data?.items || emptySelection, features = data?.features || emptySelection;
-  const groups = groupCommunes(features);
-  const labels = Object.fromEntries((options?.categories || []).map(category => [category.code, category.label]));
-  const unlocated = new Set(data?.unlocatedIds || []);
-  const selectedItem = items.find(item => item.race.id === selected);
-  const visibleItems = groupIds ? items.filter(item => groupIds.includes(item.race.id)) : items;
-  const isRadius = filters.geography.mode === 'radius';
-  const calendar = projectCalendar(period, data, { radius: isRadius });
-  const showGroup = ids => { setDayTitle(null); setGroupIds(ids); setSelected(ids.length === 1 ? ids[0] : null); setExplore(true); };
-  const showDay = day => { setDayTitle(formatDate(day.date)); setGroupIds(day.items.map(item => item.race.id)); setSelected(null); setExplore(true); };
-  const switchView = next => { if (next === 'calendar') setPeriod(selectCalendarMonth); setView(next); };
-  const selectCenter = value => { setChooseCenter(value); if (value) setView('map'); };
-  const onCenter = point => { setFilters(value => ({ ...value, geography: { mode: 'radius', center: point, radius_km: value.geography.radius_km || 50 } })); setChooseCenter(false); };
-  const allSynthetic = items.length > 0 && items.every(item => item.race.source.provider === 'synthetic');
-  return <main className="atlas-app">
-    <header className="app-header"><a href="/" className="brand" aria-label="RaceAtlas, accueil"><span className="brand-mark">↗</span>Race<span>Atlas</span></a><span className="region-label">AUVERGNE-RHÔNE-ALPES <span>12 départements · un terrain de jeu</span></span><span className="header-tag">Trouvez votre prochaine ligne de départ.</span><button className="account-entry" onClick={() => { setAccountOpen(true); accountController.refresh(); }}>Compte</button></header>
-    <div className="app-body">
-      <aside className={`filters-panel ${filtersOpen ? 'is-open' : ''}`} aria-label="Filtres des courses">
-        <div className="panel-heading"><div><p className="eyebrow">À vous de jouer</p><h1>Votre prochaine<br />course commence ici.</h1></div><button className="mobile-only text-button" onClick={() => setFiltersOpen(false)} aria-label="Fermer les filtres">✕</button></div>
-        <Filters value={filters} onChange={setFilters} options={options} optionsError={optionsError} retryOptions={() => setOptionsAttempt(value => value + 1)} center={filters.geography.center} chooseCenter={chooseCenter} setChooseCenter={selectCenter} />
-        <button className="reset-button" onClick={() => { setFilters(initialFilters()); setChooseCenter(false); }}>Réinitialiser les filtres</button>
-        <button className="mobile-only apply-filters" onClick={() => setFiltersOpen(false)}>Voir les courses {view === 'map' ? 'sur la carte' : 'du calendrier'}</button>
-      </aside>
-      <section className="map-workspace" aria-label="Explorer les courses">
-        <div className="workspace-toolbar"><div className="toolbar-title"><p className="eyebrow">Le cyclisme, grandeur nature</p><h2>Explorez votre saison.</h2></div>{view === 'map' ? <PeriodControls period={period} setPeriod={setPeriod} /> : <CalendarPeriodControls period={period} setPeriod={setPeriod} />}</div>
-        <div className="view-controls">
-          <div className="segmented view-switch" aria-label="Vue des courses">{[['map', 'Carte'], ['calendar', 'Calendrier']].map(([value, label]) => <button key={value} aria-pressed={view === value} onClick={() => switchView(value)}>{label}</button>)}</div>
-          <RaceTypeLegend />
-        </div>
-        <div className={`map-shell ${view === 'calendar' ? 'calendar-active' : ''}`}>
-          <div className="map-layer" hidden={view !== 'map'}>
-          <MapView visible={view === 'map'} features={features} races={items} mode={mode} setMode={setMode} onReliefError={setTerrainFailed} onSelect={showGroup} chooseCenter={chooseCenter} onCenter={onCenter} />
-          <div className="map-topline"><div className="result-count" aria-live="polite">{state.status === 'loading' ? 'Recherche des courses…' : state.status === 'error' ? 'Sélection indisponible' : <><strong>{data.total}</strong> course{data.total !== 1 && 's'} {isRadius ? 'dans le rayon' : 'à explorer'}<span>{groups.length} commune{groups.length !== 1 && 's'} localisée{groups.length !== 1 && 's'}</span></>}</div>
-            <div className="terrain-switch" aria-label="Relief de la carte"><button aria-pressed={mode === 'altitude'} onClick={() => setMode('altitude')}>△ Altitude <small>2,5D</small></button><button disabled={terrainFailed} aria-pressed={mode === 'summit'} onClick={() => setMode('summit')}>▲ Summit <small>3D</small></button></div>
+  const items = data?.items || EMPTY_LIST;
+  const unlocatedItems = data?.unlocated_items || EMPTY_LIST;
+  const allKnownRaces = [...items, ...unlocatedItems];
+  const visibleRaces = scopedIds
+    ? allKnownRaces.filter(race => scopedIds.includes(race.id))
+    : items;
+  const selectedRace = allKnownRaces.find(race => race.id === selectedId) || null;
+  const calendar = projectCalendar(period, data);
+
+  const handleSelectCommune = (ids, communeName) => {
+    setDrawerTitle(communeName ? `Départs à ${communeName}` : 'Départs de la commune');
+    setScopedIds(ids);
+    setSelectedId(ids.length === 1 ? ids[0] : null);
+    setDrawerOpen(true);
+  };
+
+  const handleSelectDay = day => {
+    setDrawerTitle(formatDate(day.date));
+    setScopedIds(day.items.map(race => race.id));
+    setSelectedId(null);
+    setDrawerOpen(true);
+  };
+
+  const handleSelectCalendarRace = (race, day) => {
+    setDrawerTitle(formatDate(day.date));
+    setScopedIds(day.items.map(item => item.id));
+    setSelectedId(race.id);
+    setDrawerOpen(true);
+  };
+
+  const handleSelectCandidates = candidates => {
+    setDrawerTitle('Localisations à confirmer');
+    setScopedIds(candidates.map(race => race.id));
+    setSelectedId(null);
+    setDrawerOpen(true);
+  };
+
+  const handleToggleDrawer = () => {
+    if (drawerOpen && !scopedIds) {
+      setDrawerOpen(false);
+      return;
+    }
+    setDrawerTitle('Tous les départs');
+    setScopedIds(null);
+    setSelectedId(null);
+    setDrawerOpen(true);
+  };
+
+  const handleSwitchView = nextView => {
+    if (nextView === 'calendar') {
+      setPeriod(selectCalendarMonth);
+    }
+    setView(nextView);
+  };
+
+  const handlePickCenter = point => {
+    setFilters(current => ({
+      ...current,
+      geography: {
+        mode: 'radius',
+        center: point,
+        radius_km: current.geography.radius_km || 50,
+      },
+    }));
+    setChooseCenter(false);
+  };
+
+  const handleReset = () => {
+    resetFilters();
+    setChooseCenter(false);
+    setScopedIds(null);
+    setSelectedId(null);
+  };
+
+  return (
+    <main className="atlas-shell">
+      <FloatingToolbar
+        period={period}
+        setPeriod={setPeriod}
+        filters={filters}
+        setFilters={setFilters}
+        options={options}
+        optionsError={optionsError}
+        retryOptions={retryOptions}
+        chooseCenter={chooseCenter}
+        setChooseCenter={next => {
+          setChooseCenter(next);
+          if (next) setView('map');
+        }}
+        view={view}
+        onSwitchView={handleSwitchView}
+        status={state.status}
+        total={data?.total ?? 0}
+        hasCustomFilters={hasCustomFilters}
+        onReset={handleReset}
+      />
+
+      <div className="map-layer" hidden={view !== 'map'}>
+        <MapView
+          visible={view === 'map'}
+          races={items}
+          mode={mode}
+          setMode={setMode}
+          onReliefError={setTerrainFailed}
+          onSelectCommune={handleSelectCommune}
+          chooseCenter={chooseCenter}
+          onPickCenter={handlePickCenter}
+        />
+
+        {view === 'map' && (
+          <MapControls
+            mode={mode}
+            setMode={setMode}
+            terrainFailed={terrainFailed}
+            drawerOpen={drawerOpen}
+            onToggleDrawer={handleToggleDrawer}
+            total={data?.total ?? 0}
+            onRefresh={refresh}
+          />
+        )}
+
+        {chooseCenter && (
+          <div className="center-banner" role="status">
+            Cliquez sur la carte pour choisir le centre de recherche.
           </div>
-          <div className="map-actions"><button className="mobile-only" onClick={() => setFiltersOpen(true)}>☷ Filtres</button><button onClick={() => { setExplore(!explore); setGroupIds(null); setSelected(null); setDayTitle(null); }} aria-expanded={explore}>Explorer les communes</button><button className="refresh-button" aria-label="Actualiser les courses" onClick={() => setAttempt(value => value + 1)}>↻</button></div>
-          {chooseCenter && <div className="center-instruction" role="status">Cliquez sur la carte pour choisir votre point de recherche.</div>}
-          </div>
-          {view === 'calendar' && <>
-            <div className="calendar-mobile-actions"><button className="mobile-only" onClick={() => setFiltersOpen(true)}>☷ Filtres</button><button className="refresh-button" aria-label="Actualiser les courses" onClick={() => setAttempt(value => value + 1)}>↻</button></div>
-            <Calendar period={period} setPeriod={setPeriod} projection={calendar} status={state.status} onDay={showDay} onRace={(item, day) => { showDay(day); setSelected(item.race.id); }} onCandidates={candidates => { setDayTitle('Localisations à confirmer'); setGroupIds(candidates.map(item => item.race.id)); setSelected(null); setExplore(true); }} />
-          </>}
-          {state.status === 'error' && <div className="map-state" role="alert"><h2>{state.changing ? 'Le catalogue évolue.' : 'Service temporairement indisponible.'}</h2><p>{state.changing ? 'Actualisez la sélection pour retrouver des résultats cohérents.' : 'Vos filtres sont conservés. Réessayez dans quelques instants.'}</p><button onClick={() => setAttempt(value => value + 1)}>Réessayer</button></div>}
-          {state.status === 'ready' && data.total === 0 && <div className="empty-state"><h2>Aucune course dans cette sélection</h2><p>Essayez une autre période ou élargissez vos filtres.{data.unlocated_count > 0 && ' Des localisations restent à confirmer.'}</p></div>}
-          {explore && state.status === 'ready' && <aside className="results-panel" aria-label="Courses et détails"><div className="results-heading"><span>{selectedItem ? 'L’épreuve en détail' : dayTitle || 'Les courses de votre sélection'}</span><button className="text-button" aria-label="Fermer les détails" onClick={() => setExplore(false)}>✕</button></div>
-            {selectedItem ? <RaceDetails item={selectedItem} labels={labels} showMatches={filters.categories.length > 0} candidate={isRadius && unlocated.has(selectedItem.race.id)} onBack={() => setSelected(null)} account={account} controller={accountController} onConnect={() => { setAccountOpen(true); accountController.refresh(); }} /> : <>
-              <p className="hint">{view === 'map' ? 'Les points représentent des centres de communes, pas les départs des courses.' : 'Les courses sont affichées pour chaque jour de leur période.'}</p>
-              {visibleItems.length === 0 && <p>Aucune course ce jour.</p>}
-              {visibleItems.filter(item => !unlocated.has(item.race.id)).map(({ race }) => <RaceRow key={race.id} race={race} location={race.location?.commune_name} onSelect={setSelected} />)}
-              {visibleItems.some(item => unlocated.has(item.race.id)) && <section className="unlocated-section"><h3>{isRadius ? 'Localisations à confirmer' : 'Courses non localisées'} · {visibleItems.filter(item => unlocated.has(item.race.id)).length}</h3><p className="hint">{isRadius ? 'Candidates aux autres filtres, exclues du total du rayon.' : 'Ces courses n’ont pas de centre de commune disponible.'}</p>{visibleItems.filter(item => unlocated.has(item.race.id)).map(({ race }) => <RaceRow key={race.id} race={race} location="localisation à préciser" onSelect={setSelected} />)}</section>}
-            </>}
-          </aside>}
+        )}
+      </div>
+
+      {view === 'calendar' && (
+        <CalendarView
+          period={period}
+          setPeriod={setPeriod}
+          projection={calendar}
+          status={state.status}
+          onSelectDay={handleSelectDay}
+          onSelectRace={handleSelectCalendarRace}
+          onSelectCandidates={handleSelectCandidates}
+        />
+      )}
+
+      {state.status === 'error' && (
+        <div className="status-card" role="alert">
+          <h2>Service temporairement indisponible.</h2>
+          <p>Vos filtres sont conservés. Réessayez dans quelques instants.</p>
+          <button type="button" onClick={refresh}>
+            Réessayer
+          </button>
         </div>
-        <footer className="workspace-footer"><span><i />{allSynthetic ? 'Données synthétiques · courses fictives' : 'Centres de communes · départs à vérifier'}</span>{data?.unlocated_count > 0 && <button className="text-button" onClick={() => { setDayTitle(isRadius ? 'Localisations à confirmer' : 'Courses non localisées'); setGroupIds([...unlocated]); setSelected(null); setExplore(true); }}>{data.unlocated_count} localisation{data.unlocated_count > 1 && 's'} à préciser ↗</button>}<span>{data?.coverage.last_successful_sync_at ? `Dernière synchronisation réussie : ${formatDate(data.coverage.last_successful_sync_at.slice(0, 10))}` : 'Couverture de la source non établie'}</span></footer>
-      </section>
-    </div>
-    <AccountPanel open={accountOpen} action={accountAction} account={account} controller={accountController} onClose={closeAccount} onProofUsed={discardProof} />
-  </main>;
+      )}
+
+      {state.status === 'ready' && data.total === 0 && (
+        <div className="status-card">
+          <h2>Aucun départ trouvé</h2>
+          <p>
+            Essayez une autre période ou élargissez vos filtres.
+            {data.unlocated_count > 0 && ' Des localisations restent à confirmer.'}
+          </p>
+          {hasCustomFilters && (
+            <button type="button" onClick={handleReset}>
+              Réinitialiser les filtres
+            </button>
+          )}
+        </div>
+      )}
+
+      <RaceDrawer
+        open={drawerOpen && state.status === 'ready'}
+        title={drawerTitle}
+        races={visibleRaces}
+        unlocatedRaces={scopedIds ? [] : unlocatedItems}
+        selectedRace={selectedRace}
+        onSelectRace={setSelectedId}
+        onBack={() => setSelectedId(null)}
+        onClose={() => setDrawerOpen(false)}
+      />
+    </main>
+  );
 }

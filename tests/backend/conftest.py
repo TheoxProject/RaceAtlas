@@ -1,5 +1,6 @@
+"""Pytest fixtures managing disposable PostgreSQL migrations, truncation, and Flask app setup."""
+
 import os
-from datetime import date, datetime, timezone
 from pathlib import Path
 
 import pytest
@@ -14,13 +15,13 @@ ROOT = Path(__file__).resolve().parents[2]
 
 @pytest.fixture(scope="session")
 def database():
+    """Verify disposable test database and run Alembic upgrade/downgrade/upgrade round-trip."""
     value = os.environ.get("TEST_DATABASE_URL")
     if not value:
         pytest.fail("TEST_DATABASE_URL is required; use a disposable PostgreSQL database")
     url = make_url(value)
     if url.drivername != "postgresql+psycopg" or not url.database.endswith(("_test", "_review")):
         pytest.fail("Tests require postgresql+psycopg and a database ending _test or _review")
-    # The explicit opt-in is required because tests reset their own schema.
     if os.environ.get("RACEATLAS_DISPOSABLE_DB") != "1":
         pytest.fail("Set RACEATLAS_DISPOSABLE_DB=1 for the disposable test database")
     os.environ["DATABASE_URL"] = value
@@ -31,93 +32,42 @@ def database():
     command.downgrade(config, "base")
     command.upgrade(config, "head")
     command.check(config)
-    engine = create_engine(value)
+    engine = create_engine(value, pool_pre_ping=True)
     yield engine
     engine.dispose()
 
 
 @pytest.fixture()
 def session(database):
+    """Provide a clean SQLAlchemy session with all V2 tables truncated before each test."""
     with database.begin() as connection:
-        connection.execute(
-            text(
-                "TRUNCATE account, import_run, geocode_cache, competition, "
-                "commune, category, race CASCADE"
-            )
-        )
-    with Session(database) as session:
-        yield session
-        session.rollback()
+        connection.execute(text("TRUNCATE race_category, race, category, commune CASCADE"))
+    with Session(database) as db_session:
+        yield db_session
+        db_session.rollback()
 
 
 @pytest.fixture()
 def seeded(session):
-    from raceatlas.seed import seed_synthetic
+    """Populate the realistic AURA demo dataset in the disposable test database."""
+    from raceatlas.seed import seed_demo
 
-    seed_synthetic(session)
+    seed_demo(session)
     session.commit()
     return session
 
 
 @pytest.fixture()
-def sport_examples(seeded):
-    from raceatlas.models import EntryScope, Race, RaceType, SourceRecord
+def app(database):
+    """Create a Flask test app connected to the disposable PostgreSQL database."""
+    from raceatlas import create_app
 
-    day = date(2026, 11, 11)
-    examples = (
-        ("track", "Épreuve fictive sur piste", "track", []),
-        ("hill-climb", "Grimpée fictive", "road", ["hill_climb"]),
-    )
-    races = []
-    for code, name, discipline, types in examples:
-        races.append(
-            Race(
-                id=f"race-{code}",
-                name=name,
-                discipline=discipline,
-                start_date=day,
-                end_date=day,
-                department="69",
-                commune_id="commune-synthetic-a",
-                status="scheduled",
-                source_presence="present",
-                types=[RaceType(code=sport_type) for sport_type in types],
-                scopes=[
-                    EntryScope(
-                        id=f"scope-{code}",
-                        position=0,
-                        kind="race",
-                        identity_status="unverified",
-                        eligibility_status="unknown",
-                        raw_label="Épreuve synthétique",
-                    )
-                ],
-                source=SourceRecord(
-                    provider="synthetic",
-                    source_season=2026,
-                    race_number=f"SYN-{code}",
-                    source_url=f"https://example.test/races/{code}",
-                    checked_at=datetime(2026, 11, 1, tzinfo=timezone.utc),
-                ),
-            )
-        )
-    seeded.add_all(races)
-    seeded.commit()
-    try:
-        yield
-    finally:
-        # Remove the two added examples so the next run can test downgrade on this database.
-        seeded.rollback()
-        for race in races:
-            seeded.delete(race)
-        seeded.commit()
+    flask_app = create_app({"TESTING": True})
+    yield flask_app
+    flask_app.extensions["database"].dispose()
 
 
 @pytest.fixture()
-def app(database):
-    from raceatlas import create_app
-
-    app = create_app({"TESTING": True})
-    yield app
-    assert app.extensions["auth"].close(timeout=5)
-    app.extensions["database"].dispose()
+def client(app):
+    """Return a Flask test client bound to the test app."""
+    return app.test_client()

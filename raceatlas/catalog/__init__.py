@@ -1,6 +1,22 @@
-"""Public catalogue API selection, independent of frontend views."""
+"""Public exports for the RaceAtlas V2 catalog query and validation package."""
 
-from .selection import select_page
-from .validation import CatalogError, parse_query
+from .constants import AURA_DEPARTMENTS, DISCIPLINES, RACE_STATUSES, RACE_TYPES
+from .queries import get_catalog_options, get_race, list_races
+from .serializers import serialize_options, serialize_race
+from .validation import CatalogError, RaceQuery, normalize_search_text, parse_query
 
-__all__ = ["CatalogError", "parse_query", "select_page"]
+__all__ = [
+    "AURA_DEPARTMENTS",
+    "CatalogError",
+    "DISCIPLINES",
+    "RACE_STATUSES",
+    "RACE_TYPES",
+    "RaceQuery",
+    "get_catalog_options",
+    "get_race",
+    "list_races",
+    "normalize_search_text",
+    "parse_query",
+    "serialize_options",
+    "serialize_race",
+]
