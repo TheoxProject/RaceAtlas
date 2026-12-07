@@ -105,7 +105,7 @@ def _validate_geography(raw) -> dict:
             or not (-90 <= center[1] <= 90)
         ):
             raise CatalogError(fields=["filter.geography.center"])
-        if not _is_real_number(radius_km) or not (0 < radius_km <= 500):
+        if not _is_real_number(radius_km) or not (1 <= radius_km <= 500):
             raise CatalogError(fields=["filter.geography.radius_km"])
         return {
             "mode": "radius",

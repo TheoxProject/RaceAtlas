@@ -89,5 +89,35 @@ describe('RaceDrawer', () => {
 
     expect(screen.getByText('UC Thonon')).toBeTruthy();
     expect(screen.getByText('74 · Haute-Savoie')).toBeTruthy();
+    expect(screen.queryByText('Consulter la fiche source ↗')).toBeNull();
+
+    rerender(
+      <RaceDrawer
+        open={true}
+        title="Départs à Thonon-les-Bains"
+        races={sampleRaces}
+        unlocatedRaces={[]}
+        selectedRace={{ ...sampleRaces[1], source_url: 'javascript:alert(1)' }}
+        onSelectRace={onSelectRace}
+        onBack={vi.fn()}
+        onClose={vi.fn()}
+      />,
+    );
+    expect(screen.queryByText('Consulter la fiche source ↗')).toBeNull();
+
+    rerender(
+      <RaceDrawer
+        open={true}
+        title="Départs à Thonon-les-Bains"
+        races={sampleRaces}
+        unlocatedRaces={[]}
+        selectedRace={{ ...sampleRaces[1], source_url: 'https://example.org/race' }}
+        onSelectRace={onSelectRace}
+        onBack={vi.fn()}
+        onClose={vi.fn()}
+      />,
+    );
+    const link = screen.getByRole('link', { name: 'Consulter la fiche source ↗' });
+    expect(link.getAttribute('href')).toBe('https://example.org/race');
   });
 });

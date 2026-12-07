@@ -4,9 +4,20 @@
 import { DEPARTMENTS, SPORTS, TYPES } from '../utils/constants.js';
 import { formatDate, formatTime } from '../utils/dates.js';
 
+function safeSourceUrl(value) {
+  if (!value) return null;
+  try {
+    const parsed = new URL(value);
+    return parsed.protocol === 'http:' || parsed.protocol === 'https:' ? parsed.href : null;
+  } catch {
+    return null;
+  }
+}
+
 export function RaceDetail({ race, onBack }) {
   const departmentCode = race.location.department;
   const departmentName = DEPARTMENTS[departmentCode];
+  const sourceHref = safeSourceUrl(race.source_url);
 
   return (
     <article className="race-detail">
@@ -71,10 +82,10 @@ export function RaceDetail({ race, onBack }) {
         <p className="hint">Catégories non précisées.</p>
       )}
 
-      {race.source_url && (
+      {sourceHref && (
         <a
           className="source-link"
-          href={race.source_url}
+          href={sourceHref}
           target="_blank"
           rel="noreferrer"
         >

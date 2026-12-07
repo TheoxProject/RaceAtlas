@@ -129,6 +129,7 @@ def test_invalid_filters_and_single_race_detail(seeded, client):
         {"categories": ["unknown_cat"]},
         {"geography": {"mode": "departments", "departments": ["75"]}},
         {"geography": {"mode": "radius", "center": [4.9, 45.5], "radius_km": 0}},
+        {"geography": {"mode": "radius", "center": [4.9, 45.5], "radius_km": 0.5}},
         {"unexpected": True},
     ):
         resp = request_races(client, bad)
