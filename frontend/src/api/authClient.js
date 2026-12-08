@@ -61,7 +61,7 @@ function normalizeError(err) {
     (typeof err?.error?.code === 'string' && err.error.code) ||
     (typeof err?.code === 'string' && err.code) ||
     '';
-  const code = FALLBACK_CODES[rawCode] || rawCode;
+  const code = Object.hasOwn(FALLBACK_CODES, rawCode) ? FALLBACK_CODES[rawCode] : rawCode;
   const status = err?.error?.status || err?.status || 400;
   const message =
     ERROR_MESSAGES[code] ||

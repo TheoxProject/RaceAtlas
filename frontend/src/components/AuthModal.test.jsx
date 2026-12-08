@@ -190,4 +190,37 @@ describe('AuthModal', () => {
     );
     expect(screen.getByRole('button', { name: 'Se connecter' })).toBeTruthy();
   });
+
+  it('shows a loading message instead of disabled notice while auth config loads', () => {
+    const auth = makeAuth({ authEnabled: false, authConfigStatus: 'loading' });
+    render(<AuthModal open={true} onClose={vi.fn()} auth={auth} />);
+
+    expect(screen.getByText(/Chargement de l’authentification/i)).toBeTruthy();
+    expect(screen.queryByText(/n’est pas activée/i)).toBeNull();
+  });
+
+  it('displays OTP delivery error during EMAIL_NOT_VERIFIED sign-in recovery', async () => {
+    const auth = makeAuth({
+      signInEmail: vi.fn().mockResolvedValue({
+        data: null,
+        error: { code: 'EMAIL_NOT_VERIFIED', message: 'Adresse e-mail non vérifiée.' },
+      }),
+      sendVerificationOtp: vi.fn().mockResolvedValue({
+        data: null,
+        error: { code: 'TOO_MANY_ATTEMPTS', message: 'Trop de tentatives.' },
+      }),
+    });
+
+    render(<AuthModal open={true} onClose={vi.fn()} auth={auth} />);
+
+    fireEvent.change(screen.getByLabelText('Adresse e-mail'), {
+      target: { value: 'unverified@club.fr' },
+    });
+    fireEvent.change(screen.getByLabelText('Mot de passe'), {
+      target: { value: 'Secret1234!' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Se connecter' }));
+
+    await waitFor(() => expect(screen.getByRole('alert').textContent).toBe('Trop de tentatives.'));
+  });
 });
