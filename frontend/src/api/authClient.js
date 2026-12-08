@@ -45,8 +45,23 @@ function getClient(baseUrl) {
   return clientCache.get(cleanUrl);
 }
 
+const FALLBACK_CODES = {
+  email_not_confirmed: 'EMAIL_NOT_VERIFIED',
+  invalid_credentials: 'INVALID_EMAIL_OR_PASSWORD',
+  user_already_exists: 'USER_ALREADY_EXISTS',
+  email_exists: 'USER_ALREADY_EXISTS',
+  weak_password: 'PASSWORD_TOO_SHORT',
+  email_address_invalid: 'INVALID_EMAIL',
+  over_request_rate_limit: 'TOO_MANY_ATTEMPTS',
+  over_email_send_rate_limit: 'TOO_MANY_ATTEMPTS',
+};
+
 function normalizeError(err) {
-  const code = err?.code || err?.error?.code || '';
+  const rawCode =
+    (typeof err?.error?.code === 'string' && err.error.code) ||
+    (typeof err?.code === 'string' && err.code) ||
+    '';
+  const code = FALLBACK_CODES[rawCode] || rawCode;
   const status = err?.error?.status || err?.status || 400;
   const message =
     ERROR_MESSAGES[code] ||
@@ -80,7 +95,9 @@ export async function getSession(baseUrl, { forceRefresh = false } = {}) {
 }
 
 function isJwt(value) {
-  return typeof value === 'string' && value.split('.').length === 3;
+  if (typeof value !== 'string') return false;
+  const parts = value.split('.');
+  return parts.length === 3 && parts.every(Boolean);
 }
 
 export async function getToken(baseUrl, { forceRefresh = false } = {}) {
@@ -92,6 +109,7 @@ export async function getToken(baseUrl, { forceRefresh = false } = {}) {
   const client = getClient(baseUrl);
   if (!client) return null;
   const sessionRes = await getSession(baseUrl, { forceRefresh });
+  if (!sessionRes.data?.session && !sessionRes.data?.user) return null;
   const sessionJwt = sessionRes.data?.session?.token;
   if (isJwt(sessionJwt)) return sessionJwt;
   if (typeof client.token === 'function') {
