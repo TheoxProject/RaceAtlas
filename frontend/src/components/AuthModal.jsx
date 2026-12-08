@@ -44,17 +44,23 @@ export function AuthModal({
     setError('');
     setInfo('');
     const res = await auth.signInEmail({ email: email.trim(), password });
-    setBusy(false);
     if (res.error) {
       if (res.error.code === 'EMAIL_NOT_VERIFIED') {
-        await auth.sendVerificationOtp(email.trim());
+        const otpRes = await auth.sendVerificationOtp(email.trim());
+        setBusy(false);
         setMode('verify-otp');
-        setInfo('Un code de vérification vient d’être envoyé à votre adresse e-mail.');
+        if (otpRes?.error) {
+          setError(otpRes.error.message);
+        } else {
+          setInfo('Un code de vérification vient d’être envoyé à votre adresse e-mail.');
+        }
         return;
       }
+      setBusy(false);
       setError(res.error.message);
       return;
     }
+    setBusy(false);
     await onAuthenticated?.();
     onClose();
   };
@@ -69,19 +75,25 @@ export function AuthModal({
       email: email.trim(),
       password,
     });
-    setBusy(false);
     if (res.error) {
+      setBusy(false);
       setError(res.error.message);
       return;
     }
     if (res.authenticated || res.data?.session || res.data?.token) {
+      setBusy(false);
       await onAuthenticated?.();
       onClose();
       return;
     }
-    await auth.sendVerificationOtp(email.trim());
+    const otpRes = await auth.sendVerificationOtp(email.trim());
+    setBusy(false);
     setMode('verify-otp');
-    setInfo('Compte créé. Saisissez le code à 6 chiffres envoyé par e-mail.');
+    if (otpRes?.error) {
+      setError(otpRes.error.message);
+    } else {
+      setInfo('Compte créé. Saisissez le code à 6 chiffres envoyé par e-mail.');
+    }
   };
 
   const handleGoogle = async () => {

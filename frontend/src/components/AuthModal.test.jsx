@@ -140,6 +140,28 @@ describe('AuthModal', () => {
     expect(screen.queryByLabelText('Code de vérification')).toBeNull();
   });
 
+  it('recovers from EMAIL_NOT_VERIFIED sign-in by sending OTP and opening verify-otp', async () => {
+    const auth = makeAuth({
+      signInEmail: vi.fn().mockResolvedValue({
+        data: null,
+        error: { code: 'EMAIL_NOT_VERIFIED', message: 'Adresse e-mail non vérifiée.' },
+      }),
+    });
+
+    render(<AuthModal open={true} onClose={vi.fn()} auth={auth} />);
+
+    fireEvent.change(screen.getByLabelText('Adresse e-mail'), {
+      target: { value: 'unverified@club.fr' },
+    });
+    fireEvent.change(screen.getByLabelText('Mot de passe'), {
+      target: { value: 'Secret1234!' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Se connecter' }));
+
+    await waitFor(() => expect(auth.sendVerificationOtp).toHaveBeenCalledWith('unverified@club.fr'));
+    expect(screen.getByLabelText('Code de vérification')).toBeTruthy();
+  });
+
   it('handles forgot-password OTP flow cleanly', async () => {
     const auth = makeAuth();
     render(<AuthModal open={true} onClose={vi.fn()} auth={auth} />);
