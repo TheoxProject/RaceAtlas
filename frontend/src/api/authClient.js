@@ -79,6 +79,10 @@ export async function getSession(baseUrl, { forceRefresh = false } = {}) {
   return runAuthCall(() => client.getSession(options));
 }
 
+function isJwt(value) {
+  return typeof value === 'string' && value.split('.').length === 3;
+}
+
 export async function getToken(baseUrl, { forceRefresh = false } = {}) {
   const bridge = testBridge();
   if (bridge?.getToken) {
@@ -89,7 +93,7 @@ export async function getToken(baseUrl, { forceRefresh = false } = {}) {
   if (!client) return null;
   const sessionRes = await getSession(baseUrl, { forceRefresh });
   const sessionJwt = sessionRes.data?.session?.token;
-  if (sessionJwt) return sessionJwt;
+  if (isJwt(sessionJwt)) return sessionJwt;
   if (typeof client.token === 'function') {
     const tokenRes = await runAuthCall(() => client.token());
     return tokenRes.data?.token ?? null;

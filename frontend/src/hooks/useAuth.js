@@ -119,7 +119,8 @@ export function useAuth() {
     async details => {
       const res = await signUpEmail(config.baseUrl, details);
       if (!res.error) {
-        await refreshSession(config.baseUrl, { forceRefresh: true });
+        const user = await refreshSession(config.baseUrl, { forceRefresh: true });
+        return { ...res, authenticated: Boolean(user) };
       }
       return res;
     },

@@ -74,7 +74,7 @@ export function AuthModal({
       setError(res.error.message);
       return;
     }
-    if (res.data?.session && res.data?.user?.emailVerified !== false) {
+    if (res.authenticated || res.data?.session || res.data?.token) {
       await onAuthenticated?.();
       onClose();
       return;
