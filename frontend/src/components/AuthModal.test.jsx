@@ -102,6 +102,44 @@ describe('AuthModal', () => {
     expect(onClose).toHaveBeenCalledTimes(1);
   });
 
+  it('completes sign-up immediately without OTP when session or token is issued', async () => {
+    const auth = makeAuth({
+      signUpEmail: vi.fn().mockResolvedValue({
+        data: { user: { id: 'u2', emailVerified: false }, token: 'session-or-jwt' },
+        authenticated: true,
+        error: null,
+      }),
+    });
+    const onClose = vi.fn();
+    const onAuthenticated = vi.fn().mockResolvedValue();
+
+    render(
+      <AuthModal
+        open={true}
+        onClose={onClose}
+        auth={auth}
+        onAuthenticated={onAuthenticated}
+      />,
+    );
+
+    fireEvent.click(screen.getByRole('tab', { name: 'Créer un compte' }));
+    fireEvent.change(screen.getByLabelText(/Nom ou prénom/i), {
+      target: { value: 'Léa' },
+    });
+    fireEvent.change(screen.getByLabelText('Adresse e-mail'), {
+      target: { value: 'lea@club.fr' },
+    });
+    fireEvent.change(screen.getByLabelText(/Mot de passe/i), {
+      target: { value: 'Secret1234!' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Créer mon compte' }));
+
+    await waitFor(() => expect(onAuthenticated).toHaveBeenCalledTimes(1));
+    expect(onClose).toHaveBeenCalledTimes(1);
+    expect(auth.sendVerificationOtp).not.toHaveBeenCalled();
+    expect(screen.queryByLabelText('Code de vérification')).toBeNull();
+  });
+
   it('handles forgot-password OTP flow cleanly', async () => {
     const auth = makeAuth();
     render(<AuthModal open={true} onClose={vi.fn()} auth={auth} />);

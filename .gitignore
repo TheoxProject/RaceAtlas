@@ -221,6 +221,7 @@ __marimo__/
 
 # RaceAtlas frontend and disposable development tools
 .local-tools/
+.neon
 node_modules/
 frontend/dist/
 .env.*
