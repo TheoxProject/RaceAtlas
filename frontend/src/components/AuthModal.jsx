@@ -216,7 +216,11 @@ export function AuthModal({
             </p>
           )}
 
-          {!auth.authEnabled ? (
+          {auth.authConfigStatus === 'loading' && !auth.authEnabled ? (
+            <p className="notice" role="status">
+              Chargement de l’authentification…
+            </p>
+          ) : !auth.authEnabled ? (
             <p className="notice">
               L’authentification Neon Auth n’est pas activée sur cet environnement.
             </p>
