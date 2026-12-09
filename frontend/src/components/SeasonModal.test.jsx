@@ -134,4 +134,76 @@ describe('SeasonModal', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Déconnexion' }));
     expect(onSignOut).toHaveBeenCalledTimes(1);
   });
+
+  it('shows cancelled/postponed alert banner, filters by search and upcoming/past, and switches to Mon compte tab', async () => {
+    const cancelledItem = {
+      ...sampleItems[0],
+      race_id: 'r-cancel',
+      race: {
+        ...sampleItems[0].race,
+        id: 'r-cancel',
+        name: 'Critérium de Lyon',
+        race_date: '2099-06-15',
+        status: 'cancelled',
+        location: { ...sampleItems[0].race.location, commune_name: 'Lyon' },
+      },
+    };
+    const pastItem = {
+      ...sampleItems[1],
+      race_id: 'r-past',
+      race: {
+        ...sampleItems[1].race,
+        id: 'r-past',
+        name: 'Chrono d’Archamps',
+        race_date: '2020-04-01',
+      },
+    };
+
+    const auth = {
+      listAccounts: vi.fn().mockResolvedValue({ data: [{ providerId: 'credential' }], error: null }),
+    };
+
+    render(
+      <SeasonModal
+        open={true}
+        onClose={vi.fn()}
+        user={{ id: 'u1', name: 'Théo Dupont', email: 'theo@club.fr' }}
+        auth={auth}
+        season={{
+          items: [cancelledItem, pastItem],
+          total: 2,
+          counts: { interested: 0, planned: 1, registered: 1, completed: 0 },
+          status: 'ready',
+          error: null,
+          savingIds: new Set(),
+          saveRace: vi.fn(),
+          removeRace: vi.fn(),
+          refreshSeason: vi.fn(),
+          clearAllSavedRaces: vi.fn(),
+        }}
+        onSignOut={vi.fn()}
+        onOpenRace={vi.fn()}
+      />,
+    );
+
+    expect(screen.getByRole('status').textContent).toMatch(/Critérium de Lyon \(annulée\)/);
+
+    fireEvent.click(screen.getByRole('button', { name: 'À venir' }));
+    expect(screen.getByText('Critérium de Lyon')).toBeTruthy();
+    expect(screen.queryByText('Chrono d’Archamps')).toBeNull();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Passées' }));
+    expect(screen.queryByText('Critérium de Lyon')).toBeNull();
+    expect(screen.getByText('Chrono d’Archamps')).toBeTruthy();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Toutes' }));
+    fireEvent.change(screen.getByLabelText('Rechercher dans Ma saison'), {
+      target: { value: 'lyon' },
+    });
+    expect(screen.getByText('Critérium de Lyon')).toBeTruthy();
+    expect(screen.queryByText('Chrono d’Archamps')).toBeNull();
+
+    fireEvent.click(screen.getByRole('tab', { name: 'Mon compte' }));
+    await waitFor(() => expect(screen.getByText('Profil et connexion')).toBeTruthy());
+  });
 });

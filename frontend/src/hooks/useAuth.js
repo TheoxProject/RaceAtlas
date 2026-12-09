@@ -3,8 +3,13 @@
  */
 import { useCallback, useEffect, useState } from 'react';
 import {
+  changePassword,
+  confirmEmailChangeOtp,
+  deleteAccount,
   getSession,
   getToken,
+  listAccounts,
+  requestEmailChangeOtp,
   requestPasswordResetOtp,
   resetPasswordWithOtp,
   sendVerificationOtp,
@@ -12,6 +17,7 @@ import {
   signInGoogle,
   signOut as authSignOut,
   signUpEmail,
+  updateUserProfile,
   verifyEmailOtp,
 } from '../api/authClient.js';
 import { fetchAuthConfig } from '../api/seasonClient.js';
@@ -163,6 +169,52 @@ export function useAuth() {
     setSessionState({ status: 'ready', user: null });
   }, [config.baseUrl]);
 
+  const handleListAccounts = useCallback(
+    () => listAccounts(config.baseUrl),
+    [config.baseUrl],
+  );
+
+  const handleUpdateProfile = useCallback(
+    async payload => {
+      const res = await updateUserProfile(config.baseUrl, payload);
+      if (!res.error) {
+        await refreshSession(config.baseUrl, { forceRefresh: true });
+      }
+      return res;
+    },
+    [config.baseUrl, refreshSession],
+  );
+
+  const handleChangePassword = useCallback(
+    payload => changePassword(config.baseUrl, payload),
+    [config.baseUrl],
+  );
+
+  const handleRequestEmailChangeOtp = useCallback(
+    payload => requestEmailChangeOtp(config.baseUrl, payload),
+    [config.baseUrl],
+  );
+
+  const handleConfirmEmailChangeOtp = useCallback(
+    async payload => {
+      const res = await confirmEmailChangeOtp(config.baseUrl, payload);
+      if (!res.error) {
+        await refreshSession(config.baseUrl, { forceRefresh: true });
+      }
+      return res;
+    },
+    [config.baseUrl, refreshSession],
+  );
+
+  const handleDeleteAccount = useCallback(
+    payload => deleteAccount(config.baseUrl, payload),
+    [config.baseUrl],
+  );
+
+  const clearLocalSession = useCallback(() => {
+    setSessionState({ status: 'ready', user: null });
+  }, []);
+
   return {
     authEnabled: config.enabled,
     authConfigStatus: config.status,
@@ -180,5 +232,12 @@ export function useAuth() {
     requestPasswordResetOtp: handleRequestPasswordResetOtp,
     resetPasswordWithOtp: handleResetPasswordWithOtp,
     signOut: handleSignOut,
+    listAccounts: handleListAccounts,
+    updateProfile: handleUpdateProfile,
+    changePassword: handleChangePassword,
+    requestEmailChangeOtp: handleRequestEmailChangeOtp,
+    confirmEmailChangeOtp: handleConfirmEmailChangeOtp,
+    deleteAccount: handleDeleteAccount,
+    clearLocalSession,
   };
 }

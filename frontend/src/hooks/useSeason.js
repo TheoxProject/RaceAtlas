@@ -1,8 +1,13 @@
 /**
  * React hook managing authenticated user's My Season saved races, optimistic state, and deferred saves.
  */
-import { useCallback, useEffect, useMemo, useState } from 'react';
-import { deleteSavedRace, fetchSeason, upsertSavedRace } from '../api/seasonClient.js';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import {
+  clearSeason,
+  deleteSavedRace,
+  fetchSeason,
+  upsertSavedRace,
+} from '../api/seasonClient.js';
 import { SEASON_STATUSES } from '../utils/season.js';
 
 const EMPTY_COUNTS = Object.fromEntries(SEASON_STATUSES.map(status => [status.code, 0]));
@@ -28,7 +33,7 @@ function computeCounts(items) {
   return counts;
 }
 
-export function useSeason(auth) {
+export function useSeason(auth, { onPendingSaveResult } = {}) {
   const { user, getAccessToken } = auth;
   const userId = user?.id || null;
 
@@ -41,6 +46,12 @@ export function useSeason(auth) {
   const [attempt, setAttempt] = useState(0);
   const [savingMap, setSavingMap] = useState({});
   const [pendingSaveRaceId, setPendingSaveRaceId] = useState(null);
+  const consumedPendingRef = useRef(null);
+  const onPendingSaveResultRef = useRef(onPendingSaveResult);
+
+  useEffect(() => {
+    onPendingSaveResultRef.current = onPendingSaveResult;
+  }, [onPendingSaveResult]);
 
   const runWithToken = useCallback(
     async action => {
@@ -176,6 +187,75 @@ export function useSeason(auth) {
     [userId, runWithToken],
   );
 
+  const clearAllSavedRaces = useCallback(
+    async (tokenOverride = null) => {
+      if (tokenOverride) {
+        const result = await clearSeason(tokenOverride);
+        setSeasonState({
+          userId: null,
+          status: 'idle',
+          items: EMPTY_LIST,
+          error: null,
+        });
+        return result;
+      }
+      if (!userId) return { contract_version: '2.0.0', deleted_count: 0 };
+      const result = await runWithToken(token => clearSeason(token));
+      setSeasonState({
+        userId: null,
+        status: 'idle',
+        items: EMPTY_LIST,
+        error: null,
+      });
+      return result;
+    },
+    [userId, runWithToken],
+  );
+
+  useEffect(() => {
+    if (!userId || !pendingSaveRaceId) return undefined;
+    const key = `${userId}:${pendingSaveRaceId}`;
+    if (consumedPendingRef.current === key) return undefined;
+    consumedPendingRef.current = key;
+    const targetRaceId = pendingSaveRaceId;
+    let cancelled = false;
+
+    (async () => {
+      try {
+        const saved = await runWithToken(token =>
+          upsertSavedRace(targetRaceId, { status: 'interested' }, token),
+        );
+        if (cancelled) return;
+        setSeasonState(current => {
+          const baseItems = current.userId === userId ? current.items : [];
+          const next = baseItems.some(item => item.race_id === targetRaceId)
+            ? baseItems.map(item => (item.race_id === targetRaceId ? saved : item))
+            : [...baseItems, saved];
+          return {
+            userId,
+            status: 'ready',
+            items: sortSavedItems(next),
+            error: null,
+          };
+        });
+        setPendingSaveRaceId(current => (current === targetRaceId ? null : current));
+        onPendingSaveResultRef.current?.({ ok: true, raceId: targetRaceId, item: saved });
+      } catch (err) {
+        if (cancelled) return;
+        setPendingSaveRaceId(current => (current === targetRaceId ? null : current));
+        onPendingSaveResultRef.current?.({ ok: false, raceId: targetRaceId, error: err });
+      } finally {
+        if (consumedPendingRef.current === key) {
+          consumedPendingRef.current = null;
+        }
+      }
+    })();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [userId, pendingSaveRaceId, runWithToken]);
+
   const consumePendingSave = useCallback(() => {
     if (!userId || !pendingSaveRaceId) return null;
     const raceId = pendingSaveRaceId;
@@ -198,5 +278,6 @@ export function useSeason(auth) {
     refreshSeason: () => setAttempt(value => value + 1),
     saveRace,
     removeRace,
+    clearAllSavedRaces,
   };
 }

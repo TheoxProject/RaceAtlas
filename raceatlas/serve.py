@@ -59,13 +59,26 @@ def load_port(environ=None) -> int:
     return port
 
 
+def waitress_options(port: int) -> dict:
+    """Return Waitress WSGI server options safe behind an HTTPS reverse proxy."""
+    return {
+        "host": "0.0.0.0",
+        "port": port,
+        "threads": 4,
+        "url_scheme": "https",
+        "trusted_proxy": "*",
+        "trusted_proxy_count": 1,
+        "trusted_proxy_headers": {"x-forwarded-proto"},
+    }
+
+
 def main() -> None:
     """Start the Waitress WSGI server after passing production preflight checks."""
     try:
         port = load_port()
     except HostingConfigError as exc:
         raise SystemExit(str(exc)) from None
-    run_waitress(create_app(), host="0.0.0.0", port=port, threads=4)
+    run_waitress(create_app(), **waitress_options(port))
 
 
 if __name__ == "__main__":

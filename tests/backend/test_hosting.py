@@ -4,6 +4,7 @@ from pathlib import Path
 
 import pytest
 from sqlalchemy.engine import URL, make_url
+from waitress.adjustments import Adjustments
 
 import raceatlas
 from raceatlas import serve
@@ -97,3 +98,35 @@ def test_compiled_spa_serves_index_with_csp_headers(database):
         assert response.headers["Cache-Control"] == "no-cache"
     finally:
         flask_app.extensions["database"].dispose()
+
+
+def test_waitress_options_accepts_https_reverse_proxy_headers():
+    """Configure Waitress to honor only X-Forwarded-Proto behind an HTTPS proxy."""
+    options = serve.waitress_options(10000)
+    adj = Adjustments(**options)
+    assert adj.host == "0.0.0.0"
+    assert adj.port == 10000
+    assert adj.threads == 4
+    assert adj.url_scheme == "https"
+    assert adj.trusted_proxy == "*"
+    assert adj.trusted_proxy_count == 1
+    assert adj.trusted_proxy_headers == {"x-forwarded-proto"}
+    assert adj.clear_untrusted_proxy_headers is True
+
+
+def test_main_passes_waitress_options_to_run_waitress(hosting_env, monkeypatch):
+    """Verify serve.main() passes waitress_options(port) to Waitress."""
+    captured = {}
+    fake_app = object()
+    monkeypatch.setattr(serve, "load_port", lambda: 10000)
+    monkeypatch.setattr(serve, "create_app", lambda: fake_app)
+    monkeypatch.setattr(
+        serve,
+        "run_waitress",
+        lambda app, **kwargs: captured.update({"app": app, "kwargs": kwargs}),
+    )
+
+    serve.main()
+
+    assert captured["app"] is fake_app
+    assert captured["kwargs"] == serve.waitress_options(10000)

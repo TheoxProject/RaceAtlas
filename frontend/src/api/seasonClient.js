@@ -49,3 +49,10 @@ export function deleteSavedRace(raceId, token) {
     headers: { Authorization: `Bearer ${token}` },
   });
 }
+
+export function clearSeason(token) {
+  return requestAuthed('/api/v1/me/season', {
+    method: 'DELETE',
+    headers: { Authorization: `Bearer ${token}` },
+  });
+}

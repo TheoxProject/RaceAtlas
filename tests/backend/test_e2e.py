@@ -275,3 +275,142 @@ def test_neon_auth_sign_in_and_my_season_lifecycle(database, seeded):
         http_server.shutdown()
         thread.join(timeout=5)
         flask_app.extensions["database"].dispose()
+
+
+@pytest.mark.e2e
+def test_pending_save_toasts_and_account_management_lifecycle(database, seeded):
+    """Verify deferred save across login, toasts, profile edit, and account deletion purge."""
+    private_key, jwks = make_eddsa_material("e2e-key-2")
+    token = mint_token(private_key, sub="e2e-rider-2", kid="e2e-key-2")
+    flask_app = raceatlas.create_app(
+        {
+            "TESTING": True,
+            "NEON_AUTH_BASE_URL": "https://auth.example.invalid/neondb/auth",
+            "NEON_AUTH_JWKS_URL": "https://auth.example.invalid/neondb/auth/.well-known/jwks.json",
+            "AUTH_TEST_JWKS": jwks,
+        }
+    )
+    http_server = make_server("127.0.0.1", 0, flask_app, threaded=True)
+    thread = threading.Thread(target=http_server.serve_forever, daemon=True)
+    thread.start()
+    auth_server = f"http://127.0.0.1:{http_server.server_port}"
+
+    try:
+        with sync_playwright() as playwright:
+            browser = launch(playwright)
+            context = browser.new_context(
+                viewport={"width": 1280, "height": 800},
+                timezone_id="Europe/Paris",
+            )
+            page = context.new_page()
+            page.add_init_script(
+                f"""
+                window.__RACEATLAS_TEST_AUTH__ = {{
+                  getSession: async () => {{
+                    if (window.sessionStorage.getItem('__test_auth_2') !== '1') {{
+                      return {{ data: null, error: null }};
+                    }}
+                    const displayName =
+                      window.sessionStorage.getItem('__test_name_2') || 'Théo Initial';
+                    return {{
+                      data: {{
+                        user: {{
+                          id: 'e2e-rider-2',
+                          name: displayName,
+                          email: 'theo2@club.fr',
+                          emailVerified: true,
+                        }},
+                        session: {{ token: {token!r} }},
+                      }},
+                      error: null,
+                    }};
+                  }},
+                  getToken: async () => ({{
+                    data: {{
+                      token:
+                        window.sessionStorage.getItem('__test_auth_2') === '1'
+                          ? {token!r}
+                          : null,
+                    }},
+                    error: null,
+                  }}),
+                  signInEmail: async () => {{
+                    window.sessionStorage.setItem('__test_auth_2', '1');
+                    return {{
+                      data: {{
+                        user: {{
+                          id: 'e2e-rider-2',
+                          name: 'Théo Initial',
+                          email: 'theo2@club.fr',
+                          emailVerified: true,
+                        }},
+                      }},
+                      error: null,
+                    }};
+                  }},
+                  listAccounts: async () => ({{
+                    data: [{{ providerId: 'credential' }}],
+                    error: null,
+                  }}),
+                  updateUserProfile: async ({{ name }}) => {{
+                    window.sessionStorage.setItem('__test_name_2', name);
+                    return {{ data: {{ user: {{ name }} }}, error: null }};
+                  }},
+                  deleteAccount: async () => ({{
+                    data: {{ success: true }},
+                    error: null,
+                  }}),
+                  signOut: async () => {{
+                    window.sessionStorage.removeItem('__test_auth_2');
+                    return {{ data: null, error: null }};
+                  }},
+                }};
+                """
+            )
+            open_atlas(page, auth_server)
+
+            # Signed-out click on star -> sign in -> deferred save runs + toast appears
+            page.get_by_placeholder("Course, commune ou club…").fill("Thonon")
+            expect(page.locator(".count-pill")).to_contain_text("3 départs")
+            page.get_by_role("button", name="Liste 3").click()
+            drawer = page.locator(".race-drawer")
+            drawer.get_by_role(
+                "button", name="Enregistrer GP de Thonon — Élite & Open dans Ma saison"
+            ).click()
+
+            auth_dialog = page.get_by_role("dialog", name="Connexion à RaceAtlas")
+            expect(auth_dialog).to_be_visible()
+            auth_dialog.get_by_label("Adresse e-mail").fill("theo2@club.fr")
+            auth_dialog.get_by_label("Mot de passe").fill("Secret1234!")
+            auth_dialog.get_by_role("button", name="Se connecter").click()
+
+            expect(page.locator(".toast-card")).to_contain_text("Course ajoutée à Ma saison.")
+            expect(drawer).to_contain_text("Intéressé")
+
+            # Open My Season -> switch to Mon compte -> update display name -> delete account
+            page.get_by_role("button", name="Ma saison et compte").click()
+            modal = page.get_by_role("dialog")
+            modal.get_by_role("tab", name="Mon compte").click()
+            modal.get_by_label("Nom affiché").fill("Théo Renommé")
+            modal.get_by_role("button", name="Enregistrer le nom").click()
+            expect(modal).to_contain_text("Nom affiché mis à jour.")
+
+            modal.get_by_label("Confirmez avec votre mot de passe actuel").fill("Secret1234!")
+            modal.get_by_role("button", name="Supprimer définitivement mon compte").click()
+
+            expect(page.locator(".toast-card")).to_contain_text(
+                "Votre compte et vos courses suivies ont été supprimés."
+            )
+            expect(page.get_by_role("button", name="Connexion et Ma saison")).to_be_visible()
+
+            # Verify PostgreSQL saved_race table was purged for e2e-rider-2
+            season_payload = flask_app.test_client().get(
+                "/api/v1/me/season",
+                headers={"Authorization": f"Bearer {token}"},
+            )
+            assert season_payload.get_json()["total"] == 0
+            browser.close()
+    finally:
+        http_server.shutdown()
+        thread.join(timeout=5)
+        flask_app.extensions["database"].dispose()

@@ -29,6 +29,7 @@ from raceatlas.config import (
 from raceatlas.db import create_db_engine, readonly_session, write_session
 from raceatlas.season import (
     SeasonError,
+    delete_all_saved_races,
     delete_saved_race,
     list_saved_races,
     upsert_saved_race,
@@ -162,6 +163,13 @@ def create_app(config: dict | None = None) -> Flask:
         user_id = auth_verifier.authenticate_request(request)
         with readonly_session(engine) as session:
             return jsonify(list_saved_races(session, user_id))
+
+    @app.delete("/api/v1/me/season")
+    def me_season_clear():
+        check_same_origin(request)
+        user_id = auth_verifier.authenticate_request(request)
+        with write_session(engine) as session:
+            return jsonify(delete_all_saved_races(session, user_id))
 
     @app.put("/api/v1/me/season/<race_id>")
     def me_season_save(race_id: str):

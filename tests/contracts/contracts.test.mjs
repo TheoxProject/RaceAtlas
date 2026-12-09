@@ -56,6 +56,7 @@ test('V2 schemas and OpenAPI endpoints are structurally valid', () => {
       '/api/v1/races/{race_id}',
     ],
   );
+  assert.equal(openapi.paths['/api/v1/me/season'].delete.operationId, 'clearMySeason');
   assert.equal(openapi.components.securitySchemes.BearerAuth.type, 'http');
 });
 
@@ -224,5 +225,29 @@ test('AuthConfig and My Season payloads validate strictly', () => {
       seasonSchema,
     ),
     true,
+  );
+  assert.equal(
+    valid(
+      seasonSchema.$defs.ClearSeasonResult,
+      { contract_version: '2.0.0', deleted_count: 2 },
+      seasonSchema,
+    ),
+    true,
+  );
+  assert.equal(
+    valid(
+      seasonSchema.$defs.ClearSeasonResult,
+      { contract_version: '2.0.0', deleted_count: -1 },
+      seasonSchema,
+    ),
+    false,
+  );
+  assert.equal(
+    valid(
+      seasonSchema.$defs.ClearSeasonResult,
+      { contract_version: '2.0.0', deleted_count: 0, extra: true },
+      seasonSchema,
+    ),
+    false,
   );
 });

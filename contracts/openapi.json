@@ -147,6 +147,44 @@
             }
           }
         }
+      },
+      "delete": {
+        "operationId": "clearMySeason",
+        "security": [{ "BearerAuth": [] }],
+        "responses": {
+          "200": {
+            "description": "All saved races for the authenticated user deleted idempotently",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "./season.schema.json#/$defs/ClearSeasonResult" }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "./season.schema.json#/$defs/SeasonError" }
+              }
+            }
+          },
+          "403": {
+            "description": "Cross-origin mutation rejected",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "./season.schema.json#/$defs/SeasonError" }
+              }
+            }
+          },
+          "503": {
+            "description": "Service or auth unavailable",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "./season.schema.json#/$defs/SeasonError" }
+              }
+            }
+          }
+        }
       }
     },
     "/api/v1/me/season/{race_id}": {

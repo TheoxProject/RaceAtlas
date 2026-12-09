@@ -274,3 +274,89 @@ def test_season_crud_isolation_and_cascade(database, seeded, auth_client, auth_k
         race = db_session.get(Race, "demo-thonon-elite-open")
         db_session.delete(race)
     assert auth_client.get("/api/v1/me/season", headers=user_a).get_json()["total"] == 0
+
+
+def test_same_origin_accepts_https_origin_under_https_scheme_and_rejects_downgrade(
+    seeded, auth_client, auth_keys
+):
+    """Accept same-origin HTTPS requests when Waitress sets HTTPS, and block HTTP downgrade."""
+    private_key, _ = auth_keys
+    token = mint_token(private_key, sub="https-user")
+
+    accepted = auth_client.put(
+        "/api/v1/me/season/demo-thonon-access",
+        base_url="https://raceatlas.onrender.com",
+        json={"status": "interested"},
+        headers={
+            "Authorization": f"Bearer {token}",
+            "Origin": "https://raceatlas.onrender.com",
+            "Sec-Fetch-Site": "same-origin",
+        },
+    )
+    assert accepted.status_code == 201
+
+    unauth_probe = auth_client.put(
+        "/api/v1/me/season/nonexistent-probe",
+        base_url="https://raceatlas.onrender.com",
+        headers={
+            "Origin": "https://raceatlas.onrender.com",
+            "Sec-Fetch-Site": "same-origin",
+        },
+    )
+    assert unauth_probe.status_code == 401
+
+    downgraded = auth_client.put(
+        "/api/v1/me/season/demo-thonon-access",
+        base_url="https://raceatlas.onrender.com",
+        json={"status": "planned"},
+        headers={
+            "Authorization": f"Bearer {token}",
+            "Origin": "http://raceatlas.onrender.com",
+            "Sec-Fetch-Site": "same-origin",
+        },
+    )
+    assert downgraded.status_code == 403
+
+    foreign = auth_client.put(
+        "/api/v1/me/season/demo-thonon-access",
+        base_url="https://raceatlas.onrender.com",
+        json={"status": "planned"},
+        headers={
+            "Authorization": f"Bearer {token}",
+            "Origin": "https://evil.example.invalid",
+            "Sec-Fetch-Site": "cross-site",
+        },
+    )
+    assert foreign.status_code == 403
+
+
+def test_clear_season_deletes_only_authenticated_users_races_idempotently(
+    seeded, auth_client, auth_keys
+):
+    """DELETE /api/v1/me/season enforces auth/origin and purges only the caller's saved races."""
+    private_key, _ = auth_keys
+    user_a = {"Authorization": f"Bearer {mint_token(private_key, sub='clear-user-a')}"}
+    user_b = {"Authorization": f"Bearer {mint_token(private_key, sub='clear-user-b')}"}
+
+    assert auth_client.delete("/api/v1/me/season").status_code == 401
+    assert (
+        auth_client.delete(
+            "/api/v1/me/season",
+            headers={**user_a, "Origin": "https://evil.example.invalid"},
+        ).status_code
+        == 403
+    )
+
+    auth_client.put("/api/v1/me/season/demo-thonon-access", json={}, headers=user_a)
+    auth_client.put("/api/v1/me/season/demo-thonon-elite-open", json={}, headers=user_a)
+    auth_client.put("/api/v1/me/season/demo-thonon-access", json={}, headers=user_b)
+
+    cleared = auth_client.delete("/api/v1/me/season", headers=user_a)
+    assert cleared.status_code == 200
+    assert cleared.get_json() == {"contract_version": "2.0.0", "deleted_count": 2}
+    assert auth_client.get("/api/v1/me/season", headers=user_a).get_json()["total"] == 0
+    assert auth_client.get("/api/v1/me/season", headers=user_b).get_json()["total"] == 1
+
+    idempotent = auth_client.delete("/api/v1/me/season", headers=user_a)
+    assert idempotent.status_code == 200
+    assert idempotent.get_json() == {"contract_version": "2.0.0", "deleted_count": 0}
