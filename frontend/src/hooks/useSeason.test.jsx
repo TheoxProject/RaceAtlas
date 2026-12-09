@@ -34,6 +34,8 @@ function deferred() {
   return { promise, resolve, reject };
 }
 
+const stableGetAccessToken = async () => 'jwt.token.value';
+
 describe('useSeason deferred pending save', () => {
   it('completes deferred save under React.StrictMode and preserves it when initial fetchSeason lands later', async () => {
     const fetchDeferred = deferred();
@@ -51,10 +53,7 @@ describe('useSeason deferred pending save', () => {
     let latestSeason = null;
 
     function Harness({ user }) {
-      const season = useSeason(
-        { user, getAccessToken: async () => 'jwt.token.value' },
-        { onPendingSaveResult },
-      );
+      const season = useSeason({ user, getAccessToken: stableGetAccessToken }, { onPendingSaveResult });
       useEffect(() => {
         latestSeason = season;
       });
@@ -92,5 +91,6 @@ describe('useSeason deferred pending save', () => {
     await waitFor(() => expect(latestSeason.status).toBe('ready'));
     expect(latestSeason.savedIds.has('race-1')).toBe(true);
     expect(latestSeason.total).toBe(1);
+    expect(fetchSeasonMock.mock.calls.length).toBeLessThanOrEqual(2);
   });
 });

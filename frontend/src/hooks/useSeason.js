@@ -47,9 +47,14 @@ export function useSeason(auth, { onPendingSaveResult } = {}) {
   const [savingMap, setSavingMap] = useState({});
   const [pendingSaveRaceId, setPendingSaveRaceId] = useState(null);
   const consumedPendingRef = useRef(null);
+  const getAccessTokenRef = useRef(getAccessToken);
   const onPendingSaveResultRef = useRef(onPendingSaveResult);
   const mutationSeqRef = useRef(0);
   const recentMutationsRef = useRef({ userId: null, ops: new Map() });
+
+  useEffect(() => {
+    getAccessTokenRef.current = getAccessToken;
+  }, [getAccessToken]);
 
   useEffect(() => {
     onPendingSaveResultRef.current = onPendingSaveResult;
@@ -66,31 +71,29 @@ export function useSeason(auth, { onPendingSaveResult } = {}) {
     return seq;
   }, []);
 
-  const runWithToken = useCallback(
-    async action => {
-      let token = await getAccessToken();
-      if (!token) {
-        token = await getAccessToken({ forceRefresh: true });
-      }
-      if (!token) {
-        const error = new Error('Votre session a expiré. Reconnectez-vous.');
-        error.status = 401;
-        throw error;
-      }
-      try {
-        return await action(token);
-      } catch (err) {
-        if (err.status === 401) {
-          const freshToken = await getAccessToken({ forceRefresh: true });
-          if (freshToken) {
-            return action(freshToken);
-          }
+  const runWithToken = useCallback(async action => {
+    const fetchToken = getAccessTokenRef.current;
+    let token = await fetchToken();
+    if (!token) {
+      token = await fetchToken({ forceRefresh: true });
+    }
+    if (!token) {
+      const error = new Error('Votre session a expiré. Reconnectez-vous.');
+      error.status = 401;
+      throw error;
+    }
+    try {
+      return await action(token);
+    } catch (err) {
+      if (err.status === 401) {
+        const freshToken = await getAccessTokenRef.current({ forceRefresh: true });
+        if (freshToken) {
+          return action(freshToken);
         }
-        throw err;
       }
-    },
-    [getAccessToken],
-  );
+      throw err;
+    }
+  }, []);
 
   useEffect(() => {
     if (!userId) return undefined;
