@@ -181,4 +181,31 @@ describe('AccountPanel', () => {
     await waitFor(() => expect(auth.deleteAccount).toHaveBeenCalledWith({}));
     expect(onAccountDeleted).toHaveBeenCalledWith({ purgeWarning: false });
   });
+
+  it('sets purgeWarning when fresh JWT is null while saved races exist', async () => {
+    const auth = makeAccountAuth({
+      getAccessToken: vi.fn().mockResolvedValue(null),
+    });
+    const season = {
+      total: 3,
+      clearAllSavedRaces: vi.fn(),
+    };
+    const onAccountDeleted = vi.fn();
+
+    render(
+      <AccountPanel
+        user={{ id: 'u3', name: 'Marc', email: 'marc@club.fr' }}
+        auth={auth}
+        season={season}
+        onAccountDeleted={onAccountDeleted}
+      />,
+    );
+
+    const passwordInput = await screen.findByLabelText('Confirmez avec votre mot de passe actuel');
+    fireEvent.change(passwordInput, { target: { value: 'ValidPass1!' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Supprimer définitivement mon compte' }));
+
+    await waitFor(() => expect(onAccountDeleted).toHaveBeenCalledWith({ purgeWarning: true }));
+    expect(season.clearAllSavedRaces).not.toHaveBeenCalled();
+  });
 });

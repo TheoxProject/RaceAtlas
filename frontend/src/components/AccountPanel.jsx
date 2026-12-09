@@ -47,13 +47,14 @@ export function AccountPanel({ user, auth, season, onAccountDeleted }) {
   const [deleteBusy, setDeleteBusy] = useState(false);
   const [deleteError, setDeleteError] = useState('');
 
+  const listAccountsFn = auth?.listAccounts;
+
   useEffect(() => {
-    if (!auth?.listAccounts) {
+    if (!listAccountsFn) {
       return undefined;
     }
     let cancelled = false;
-    auth
-      .listAccounts()
+    listAccountsFn()
       .then(res => {
         if (cancelled) return;
         const list = Array.isArray(res?.data) ? res.data : res?.data?.accounts;
@@ -67,7 +68,7 @@ export function AccountPanel({ user, auth, season, onAccountDeleted }) {
     return () => {
       cancelled = true;
     };
-  }, [auth]);
+  }, [listAccountsFn]);
 
   const googleOnly = providers.loaded && !providers.hasCredential && providers.hasGoogle;
 
@@ -198,11 +199,17 @@ export function AccountPanel({ user, auth, season, onAccountDeleted }) {
       }
 
       let purgeWarning = false;
-      if (token && season?.clearAllSavedRaces) {
-        try {
-          await season.clearAllSavedRaces(token);
-        } catch {
-          purgeWarning = true;
+      if (season?.clearAllSavedRaces) {
+        if (!token) {
+          if ((season?.total ?? 0) > 0) {
+            purgeWarning = true;
+          }
+        } else {
+          try {
+            await season.clearAllSavedRaces(token);
+          } catch {
+            purgeWarning = true;
+          }
         }
       }
 

@@ -1,7 +1,7 @@
 /**
  * React hook managing Neon Auth configuration, current user session, and auth flows.
  */
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   changePassword,
   confirmEmailChangeOtp,
@@ -215,29 +215,55 @@ export function useAuth() {
     setSessionState({ status: 'ready', user: null });
   }, []);
 
-  return {
-    authEnabled: config.enabled,
-    authConfigStatus: config.status,
-    providers: config.providers,
-    user: sessionState.user,
-    isAuthenticated: Boolean(sessionState.user),
-    authLoading: config.status === 'loading' || sessionState.status === 'loading',
-    refreshSession,
-    getAccessToken,
-    signInEmail: handleSignInEmail,
-    signUpEmail: handleSignUpEmail,
-    signInGoogle: handleSignInGoogle,
-    sendVerificationOtp: handleSendVerificationOtp,
-    verifyEmailOtp: handleVerifyEmailOtp,
-    requestPasswordResetOtp: handleRequestPasswordResetOtp,
-    resetPasswordWithOtp: handleResetPasswordWithOtp,
-    signOut: handleSignOut,
-    listAccounts: handleListAccounts,
-    updateProfile: handleUpdateProfile,
-    changePassword: handleChangePassword,
-    requestEmailChangeOtp: handleRequestEmailChangeOtp,
-    confirmEmailChangeOtp: handleConfirmEmailChangeOtp,
-    deleteAccount: handleDeleteAccount,
-    clearLocalSession,
-  };
+  return useMemo(
+    () => ({
+      authEnabled: config.enabled,
+      authConfigStatus: config.status,
+      providers: config.providers,
+      user: sessionState.user,
+      isAuthenticated: Boolean(sessionState.user),
+      authLoading: config.status === 'loading' || sessionState.status === 'loading',
+      refreshSession,
+      getAccessToken,
+      signInEmail: handleSignInEmail,
+      signUpEmail: handleSignUpEmail,
+      signInGoogle: handleSignInGoogle,
+      sendVerificationOtp: handleSendVerificationOtp,
+      verifyEmailOtp: handleVerifyEmailOtp,
+      requestPasswordResetOtp: handleRequestPasswordResetOtp,
+      resetPasswordWithOtp: handleResetPasswordWithOtp,
+      signOut: handleSignOut,
+      listAccounts: handleListAccounts,
+      updateProfile: handleUpdateProfile,
+      changePassword: handleChangePassword,
+      requestEmailChangeOtp: handleRequestEmailChangeOtp,
+      confirmEmailChangeOtp: handleConfirmEmailChangeOtp,
+      deleteAccount: handleDeleteAccount,
+      clearLocalSession,
+    }),
+    [
+      config.enabled,
+      config.status,
+      config.providers,
+      sessionState.user,
+      sessionState.status,
+      refreshSession,
+      getAccessToken,
+      handleSignInEmail,
+      handleSignUpEmail,
+      handleSignInGoogle,
+      handleSendVerificationOtp,
+      handleVerifyEmailOtp,
+      handleRequestPasswordResetOtp,
+      handleResetPasswordWithOtp,
+      handleSignOut,
+      handleListAccounts,
+      handleUpdateProfile,
+      handleChangePassword,
+      handleRequestEmailChangeOtp,
+      handleConfirmEmailChangeOtp,
+      handleDeleteAccount,
+      clearLocalSession,
+    ],
+  );
 }

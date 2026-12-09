@@ -48,10 +48,23 @@ export function useSeason(auth, { onPendingSaveResult } = {}) {
   const [pendingSaveRaceId, setPendingSaveRaceId] = useState(null);
   const consumedPendingRef = useRef(null);
   const onPendingSaveResultRef = useRef(onPendingSaveResult);
+  const mutationSeqRef = useRef(0);
+  const recentMutationsRef = useRef({ userId: null, ops: new Map() });
 
   useEffect(() => {
     onPendingSaveResultRef.current = onPendingSaveResult;
   }, [onPendingSaveResult]);
+
+  const recordMutation = useCallback((targetUserId, op) => {
+    mutationSeqRef.current += 1;
+    const seq = mutationSeqRef.current;
+    if (recentMutationsRef.current.userId !== targetUserId) {
+      recentMutationsRef.current = { userId: targetUserId, ops: new Map() };
+    }
+    const key = op.type === 'clear' ? '__clear__' : op.raceId;
+    recentMutationsRef.current.ops.set(key, { ...op, seq });
+    return seq;
+  }, []);
 
   const runWithToken = useCallback(
     async action => {
@@ -82,13 +95,32 @@ export function useSeason(auth, { onPendingSaveResult } = {}) {
   useEffect(() => {
     if (!userId) return undefined;
     const controller = new AbortController();
+    const startSeq = mutationSeqRef.current;
     runWithToken(token => fetchSeason(token, controller.signal))
       .then(payload => {
         if (controller.signal.aborted) return;
+        let merged = [...(payload?.items || [])];
+        const ledger = recentMutationsRef.current;
+        if (ledger.userId === userId && ledger.ops.size > 0) {
+          const pendingOps = [...ledger.ops.values()]
+            .filter(op => op.seq > startSeq)
+            .sort((a, b) => a.seq - b.seq);
+          for (const op of pendingOps) {
+            if (op.type === 'clear') {
+              merged = [];
+            } else if (op.type === 'delete') {
+              merged = merged.filter(item => item.race_id !== op.raceId);
+            } else if (op.type === 'upsert') {
+              merged = merged.some(item => item.race_id === op.item.race_id)
+                ? merged.map(item => (item.race_id === op.item.race_id ? op.item : item))
+                : [...merged, op.item];
+            }
+          }
+        }
         setSeasonState({
           userId,
           status: 'ready',
-          items: sortSavedItems(payload?.items || []),
+          items: sortSavedItems(merged),
           error: null,
         });
       })
@@ -137,6 +169,7 @@ export function useSeason(auth, { onPendingSaveResult } = {}) {
       setSavingMap(current => ({ ...current, [raceId]: true }));
       try {
         const saved = await runWithToken(token => upsertSavedRace(raceId, payload, token));
+        recordMutation(userId, { type: 'upsert', raceId, item: saved });
         setSeasonState(current => {
           const baseItems = current.userId === userId ? current.items : [];
           const next = baseItems.some(item => item.race_id === raceId)
@@ -158,7 +191,7 @@ export function useSeason(auth, { onPendingSaveResult } = {}) {
         });
       }
     },
-    [userId, runWithToken],
+    [userId, runWithToken, recordMutation],
   );
 
   const removeRace = useCallback(
@@ -167,6 +200,7 @@ export function useSeason(auth, { onPendingSaveResult } = {}) {
       setSavingMap(current => ({ ...current, [raceId]: true }));
       try {
         await runWithToken(token => deleteSavedRace(raceId, token));
+        recordMutation(userId, { type: 'delete', raceId });
         setSeasonState(current => {
           const baseItems = current.userId === userId ? current.items : [];
           return {
@@ -184,13 +218,14 @@ export function useSeason(auth, { onPendingSaveResult } = {}) {
         });
       }
     },
-    [userId, runWithToken],
+    [userId, runWithToken, recordMutation],
   );
 
   const clearAllSavedRaces = useCallback(
     async (tokenOverride = null) => {
       if (tokenOverride) {
         const result = await clearSeason(tokenOverride);
+        if (userId) recordMutation(userId, { type: 'clear' });
         setSeasonState({
           userId: null,
           status: 'idle',
@@ -201,6 +236,7 @@ export function useSeason(auth, { onPendingSaveResult } = {}) {
       }
       if (!userId) return { contract_version: '2.0.0', deleted_count: 0 };
       const result = await runWithToken(token => clearSeason(token));
+      recordMutation(userId, { type: 'clear' });
       setSeasonState({
         userId: null,
         status: 'idle',
@@ -209,7 +245,7 @@ export function useSeason(auth, { onPendingSaveResult } = {}) {
       });
       return result;
     },
-    [userId, runWithToken],
+    [userId, runWithToken, recordMutation],
   );
 
   useEffect(() => {
@@ -226,6 +262,7 @@ export function useSeason(auth, { onPendingSaveResult } = {}) {
           upsertSavedRace(targetRaceId, { status: 'interested' }, token),
         );
         if (cancelled) return;
+        recordMutation(userId, { type: 'upsert', raceId: targetRaceId, item: saved });
         setSeasonState(current => {
           const baseItems = current.userId === userId ? current.items : [];
           const next = baseItems.some(item => item.race_id === targetRaceId)
@@ -253,8 +290,11 @@ export function useSeason(auth, { onPendingSaveResult } = {}) {
 
     return () => {
       cancelled = true;
+      if (consumedPendingRef.current === key) {
+        consumedPendingRef.current = null;
+      }
     };
-  }, [userId, pendingSaveRaceId, runWithToken]);
+  }, [userId, pendingSaveRaceId, runWithToken, recordMutation]);
 
   const consumePendingSave = useCallback(() => {
     if (!userId || !pendingSaveRaceId) return null;
