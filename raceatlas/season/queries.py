@@ -2,7 +2,7 @@
 
 from typing import Any
 
-from sqlalchemy import func, select
+from sqlalchemy import delete, func, select
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.orm import Session, joinedload
 
@@ -161,4 +161,14 @@ def delete_saved_race(session: Session, user_id: str, race_id: str) -> dict:
         "contract_version": "2.0.0",
         "deleted": True,
         "race_id": race_id,
+    }
+
+
+def delete_all_saved_races(session: Session, user_id: str) -> dict:
+    """Remove all saved race entries for user_id idempotently and return the count."""
+    result = session.execute(delete(SavedRace).where(SavedRace.user_id == user_id))
+    session.flush()
+    return {
+        "contract_version": "2.0.0",
+        "deleted_count": int(result.rowcount or 0),
     }

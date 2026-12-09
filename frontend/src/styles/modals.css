@@ -387,4 +387,205 @@
     flex-wrap: wrap;
     justify-content: flex-start;
   }
+
+  .toast-region {
+    left: 12px;
+    right: 12px;
+    bottom: 14px;
+    transform: none;
+  }
+
+  .toast-card {
+    width: 100%;
+    justify-content: space-between;
+  }
+}
+
+.season-modal-tabs {
+  display: flex;
+  gap: 8px;
+  padding: 10px 20px 0;
+  background: var(--surface);
+  border-bottom: 1px solid var(--border);
+}
+
+.season-modal-tab {
+  padding: 8px 14px 10px;
+  background: transparent;
+  border: none;
+  border-bottom: 2px solid transparent;
+  border-radius: 0;
+  color: var(--ink-muted);
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.season-modal-tab[aria-selected='true'] {
+  color: var(--navy);
+  border-bottom-color: var(--orange);
+}
+
+.season-filter-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding: 10px 20px;
+  background: var(--surface);
+  border-bottom: 1px solid var(--border);
+}
+
+.season-search-input {
+  flex: 1 1 220px;
+  min-width: 180px;
+  padding: 7px 11px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  font: inherit;
+  font-size: 12px;
+}
+
+.season-time-filter {
+  flex-shrink: 0;
+}
+
+.season-filtered-count {
+  font-size: 11px;
+  font-weight: 650;
+  color: var(--ink-muted);
+}
+
+.season-alert-banner {
+  padding: 10px 12px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--orange);
+  background: var(--orange-tint);
+  color: var(--orange-text);
+  font-size: 12px;
+  line-height: 1.45;
+}
+
+.account-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.account-section {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+}
+
+.account-section h3 {
+  margin: 0;
+  font-size: 14px;
+}
+
+.account-section-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.account-badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.account-badge {
+  padding: 3px 8px;
+  border-radius: var(--radius-pill);
+  background: var(--surface-muted);
+  border: 1px solid var(--border);
+  font-size: 11px;
+  font-weight: 650;
+  color: var(--ink);
+}
+
+.account-badge.is-verified {
+  background: var(--orange-tint);
+  border-color: var(--orange);
+  color: var(--orange-text);
+}
+
+.account-current-email {
+  margin: 0;
+  font-size: 12px;
+  color: var(--ink-muted);
+}
+
+.account-checkbox {
+  display: flex !important;
+  flex-direction: row !important;
+  align-items: center;
+  gap: 8px !important;
+  font-weight: 500 !important;
+}
+
+.account-danger-zone {
+  border-color: rgba(185, 28, 28, 0.35);
+  background: rgba(254, 242, 242, 0.7);
+}
+
+.danger-cta {
+  padding: 10px 16px;
+  background: var(--danger-ink);
+  color: #fff;
+  border-radius: var(--radius-sm);
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.danger-cta:hover:not(:disabled) {
+  filter: brightness(0.92);
+}
+
+.toast-region {
+  position: fixed;
+  left: 50%;
+  bottom: 22px;
+  transform: translateX(-50%);
+  z-index: calc(var(--z-modal) + 10);
+  pointer-events: none;
+}
+
+.toast-card {
+  pointer-events: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 14px;
+  border-radius: var(--radius-md);
+  background: var(--navy);
+  color: #fff;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  box-shadow: var(--shadow-lg);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.toast-card.is-error {
+  background: var(--danger-ink);
+  border-color: rgba(255, 255, 255, 0.25);
+}
+
+.toast-card.is-success {
+  border-left: 4px solid var(--orange);
+}
+
+.toast-close {
+  background: transparent;
+  color: inherit;
+  border: none;
+  padding: 2px 4px;
+  font-size: 13px;
+  line-height: 1;
 }

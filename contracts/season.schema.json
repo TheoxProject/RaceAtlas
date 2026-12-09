@@ -204,6 +204,15 @@
       "required": ["contract_version", "deleted", "race_id"],
       "additionalProperties": false
     },
+    "ClearSeasonResult": {
+      "type": "object",
+      "properties": {
+        "contract_version": { "const": "2.0.0" },
+        "deleted_count": { "type": "integer", "minimum": 0 }
+      },
+      "required": ["contract_version", "deleted_count"],
+      "additionalProperties": false
+    },
     "SeasonError": {
       "type": "object",
       "properties": {

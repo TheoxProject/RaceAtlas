@@ -1,7 +1,7 @@
 /**
  * Top-level RaceAtlas V2 application composing full-screen map, retractable left panel, period slider, calendar, drawer, Neon Auth, and My Season modal.
  */
-import { useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AuthModal } from './components/AuthModal.jsx';
 import { CalendarView } from './components/CalendarView.jsx';
 import { FilterSidebar } from './components/FilterSidebar.jsx';
@@ -58,8 +58,35 @@ export function App() {
     resetFilters,
   } = useCatalog();
 
+  const [toast, setToast] = useState(null);
+  const authCompletedRef = useRef(false);
+
+  const showToast = useCallback((message, tone = 'success') => {
+    setToast({ id: Date.now() + Math.random(), tone, message });
+  }, []);
+
+  useEffect(() => {
+    if (!toast) return undefined;
+    const timer = window.setTimeout(() => setToast(null), 4000);
+    return () => window.clearTimeout(timer);
+  }, [toast]);
+
+  const handlePendingSaveResult = useCallback(
+    result => {
+      if (result.ok) {
+        showToast('Course ajoutée à Ma saison.', 'success');
+      } else {
+        showToast(
+          result.error?.message || 'Impossible d’ajouter la course à Ma saison.',
+          'error',
+        );
+      }
+    },
+    [showToast],
+  );
+
   const auth = useAuth();
-  const season = useSeason(auth);
+  const season = useSeason(auth, { onPendingSaveResult: handlePendingSaveResult });
 
   const [view, setView] = useState('map');
   const [mode, setMode] = useState('altitude');
@@ -222,11 +249,13 @@ export function App() {
     try {
       if (season.savedIds.has(raceId)) {
         await season.removeRace(raceId);
+        showToast('Course retirée de Ma saison.', 'success');
       } else {
         await season.saveRace(raceId, { status: 'interested' });
+        showToast('Course ajoutée à Ma saison.', 'success');
       }
-    } catch {
-      /* Error feedback is handled on detailed controls or season refresh. */
+    } catch (err) {
+      showToast(err?.message || 'Impossible de mettre à jour Ma saison.', 'error');
     }
   };
 
@@ -241,13 +270,7 @@ export function App() {
   };
 
   const handleAuthenticated = async () => {
-    if (season.pendingSaveRaceId) {
-      try {
-        await season.consumePendingSave();
-      } catch {
-        /* Ignored; user can retry from race detail. */
-      }
-    }
+    authCompletedRef.current = true;
     if (openSeasonAfterAuth) {
       setOpenSeasonAfterAuth(false);
       setSeasonModalOpen(true);
@@ -258,6 +281,19 @@ export function App() {
     await auth.signOut();
     setSavedOnly(false);
     setSeasonModalOpen(false);
+  };
+
+  const handleAccountDeleted = ({ purgeWarning } = {}) => {
+    setSavedOnly(false);
+    setSeasonModalOpen(false);
+    if (purgeWarning) {
+      showToast(
+        'Compte supprimé. Certaines courses locales n’ont pas pu être purgées.',
+        'error',
+      );
+    } else {
+      showToast('Votre compte et vos courses suivies ont été supprimés.', 'success');
+    }
   };
 
   const handleOpenSavedRace = raceId => {
@@ -439,8 +475,11 @@ export function App() {
         open={authModalOpen}
         onClose={() => {
           setAuthModalOpen(false);
-          season.setPendingSaveRaceId(null);
-          setOpenSeasonAfterAuth(false);
+          if (!authCompletedRef.current) {
+            season.setPendingSaveRaceId(null);
+            setOpenSeasonAfterAuth(false);
+          }
+          authCompletedRef.current = false;
         }}
         auth={auth}
         pendingRacePrompt={Boolean(season.pendingSaveRaceId)}
@@ -451,10 +490,31 @@ export function App() {
         open={seasonModalOpen && auth.isAuthenticated}
         onClose={() => setSeasonModalOpen(false)}
         user={auth.user}
+        auth={auth}
         season={season}
         onSignOut={handleSignOut}
         onOpenRace={handleOpenSavedRace}
+        onAccountDeleted={handleAccountDeleted}
       />
+
+      {toast && (
+        <div className="toast-region" aria-live="polite">
+          <div
+            className={`toast-card ${toast.tone === 'error' ? 'is-error' : 'is-success'}`}
+            role={toast.tone === 'error' ? 'alert' : 'status'}
+          >
+            <span>{toast.message}</span>
+            <button
+              type="button"
+              className="toast-close"
+              aria-label="Fermer la notification"
+              onClick={() => setToast(null)}
+            >
+              ✕
+            </button>
+          </div>
+        </div>
+      )}
     </main>
   );
 }

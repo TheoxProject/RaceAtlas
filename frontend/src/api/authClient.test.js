@@ -13,7 +13,16 @@ vi.mock('@neon/auth/vanilla/adapters', () => ({
   BetterAuthVanillaAdapter: vi.fn(options => options),
 }));
 
-const { getToken, signInEmail } = await import('./authClient.js');
+const {
+  changePassword,
+  confirmEmailChangeOtp,
+  deleteAccount,
+  getToken,
+  listAccounts,
+  requestEmailChangeOtp,
+  signInEmail,
+  updateUserProfile,
+} = await import('./authClient.js');
 
 describe('authClient.getToken', () => {
   beforeEach(() => {
@@ -123,5 +132,103 @@ describe('authClient error normalization', () => {
       status: 401,
       message: 'E-mail ou mot de passe incorrect.',
     });
+  });
+
+  it('guards ERROR_MESSAGES against Object.prototype keys', async () => {
+    const baseUrl = 'https://auth.example.test/err-proto';
+    const thrown = Object.assign(new Error('Fallback message'), {
+      code: 'toString',
+      status: 400,
+    });
+    const client = {
+      signIn: {
+        email: vi.fn().mockRejectedValue(thrown),
+      },
+    };
+    mockClients.set(baseUrl, client);
+
+    const res = await signInEmail(baseUrl, { email: 'rider@club.fr', password: 'x' });
+
+    expect(res.error).toEqual({
+      code: 'toString',
+      status: 400,
+      message: 'Fallback message',
+    });
+  });
+});
+
+describe('authClient account management methods', () => {
+  beforeEach(() => {
+    mockClients.clear();
+    vi.unstubAllGlobals();
+  });
+
+  it('calls client SDK methods for listAccounts, updateUser, changePassword, and deleteUser', async () => {
+    const baseUrl = 'https://auth.example.test/account-ops';
+    const client = {
+      listAccounts: vi.fn().mockResolvedValue({ data: [{ providerId: 'credential' }] }),
+      updateUser: vi.fn().mockResolvedValue({ data: { user: { name: 'Théo V2' } } }),
+      changePassword: vi.fn().mockResolvedValue({ data: { status: true } }),
+      deleteUser: vi.fn().mockResolvedValue({ data: { success: true } }),
+    };
+    mockClients.set(baseUrl, client);
+
+    const accounts = await listAccounts(baseUrl);
+    expect(accounts.data).toEqual([{ providerId: 'credential' }]);
+
+    await updateUserProfile(baseUrl, { name: 'Théo V2' });
+    expect(client.updateUser).toHaveBeenCalledWith({ name: 'Théo V2' });
+
+    await changePassword(baseUrl, {
+      currentPassword: 'OldPassword1!',
+      newPassword: 'NewPassword1!',
+      revokeOtherSessions: true,
+    });
+    expect(client.changePassword).toHaveBeenCalledWith({
+      currentPassword: 'OldPassword1!',
+      newPassword: 'NewPassword1!',
+      revokeOtherSessions: true,
+    });
+
+    await deleteAccount(baseUrl, { password: 'NewPassword1!' });
+    expect(client.deleteUser).toHaveBeenCalledWith({ password: 'NewPassword1!' });
+  });
+
+  it('uses emailOtp methods or fetch fallback for OTP email change', async () => {
+    const sdkUrl = 'https://auth.example.test/email-otp-sdk';
+    const sdkClient = {
+      emailOtp: {
+        requestEmailChange: vi.fn().mockResolvedValue({ data: { success: true } }),
+        changeEmail: vi.fn().mockResolvedValue({ data: { status: true } }),
+      },
+    };
+    mockClients.set(sdkUrl, sdkClient);
+
+    await requestEmailChangeOtp(sdkUrl, { newEmail: 'new@club.fr' });
+    await confirmEmailChangeOtp(sdkUrl, { newEmail: 'new@club.fr', otp: '123456' });
+    expect(sdkClient.emailOtp.requestEmailChange).toHaveBeenCalledWith({ newEmail: 'new@club.fr' });
+    expect(sdkClient.emailOtp.changeEmail).toHaveBeenCalledWith({
+      newEmail: 'new@club.fr',
+      otp: '123456',
+    });
+
+    const fetchUrl = 'https://auth.example.test/email-otp-fetch';
+    mockClients.set(fetchUrl, {});
+    const fetchMock = vi.fn().mockResolvedValue({
+      ok: true,
+      json: async () => ({ success: true }),
+    });
+    vi.stubGlobal('fetch', fetchMock);
+
+    const reqRes = await requestEmailChangeOtp(fetchUrl, { newEmail: 'fallback@club.fr' });
+    expect(reqRes.error).toBeNull();
+    expect(fetchMock).toHaveBeenCalledWith(
+      `${fetchUrl}/email-otp/request-email-change`,
+      expect.objectContaining({
+        method: 'POST',
+        credentials: 'include',
+        body: JSON.stringify({ newEmail: 'fallback@club.fr' }),
+      }),
+    );
   });
 });

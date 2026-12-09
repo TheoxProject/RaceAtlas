@@ -1,11 +1,12 @@
 /**
- * Wide floating My Season modal displaying account header, status summary, filters, inline notes, and .ics export.
+ * Wide floating My Season & Account modal with tabs, status summary, search/temporal filters, alerts, inline notes, and .ics export.
  */
 import { useEffect, useMemo, useState } from 'react';
-import { formatDate, formatTime } from '../utils/dates.js';
+import { formatDate, formatTime, parisToday } from '../utils/dates.js';
 import { downloadSeasonIcs } from '../utils/icsExport.js';
 import { raceStyle, raceStyleLabel } from '../utils/raceStyles.js';
 import { SEASON_STATUSES, userInitials } from '../utils/season.js';
+import { AccountPanel } from './AccountPanel.jsx';
 
 function SeasonRaceRow({ item, busy, onStatusChange, onNoteSave, onRemove, onOpenRace }) {
   const race = item.race;
@@ -121,26 +122,39 @@ function SeasonRaceRow({ item, busy, onStatusChange, onNoteSave, onRemove, onOpe
   );
 }
 
-export function SeasonModal({
-  open,
+function todayParisIso() {
+  const { year, month, day } = parisToday();
+  return `${String(year).padStart(4, '0')}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+}
+
+export function SeasonModal(props) {
+  if (!props.open) return null;
+  return <SeasonModalDialog {...props} />;
+}
+
+function SeasonModalDialog({
   onClose,
   user,
+  auth = null,
   season,
   onSignOut,
   onOpenRace,
+  onAccountDeleted,
 }) {
+  const [activeTab, setActiveTab] = useState('season');
   const [statusFilter, setStatusFilter] = useState('all');
   const [yearFilter, setYearFilter] = useState('all');
+  const [timeFilter, setTimeFilter] = useState('all');
+  const [searchQuery, setSearchQuery] = useState('');
   const [actionError, setActionError] = useState('');
 
   useEffect(() => {
-    if (!open) return undefined;
     const onKeyDown = event => {
       if (event.key === 'Escape') onClose();
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [open, onClose]);
+  }, [onClose]);
 
   const years = useMemo(() => {
     const unique = new Set(
@@ -149,17 +163,39 @@ export function SeasonModal({
     return [...unique].sort();
   }, [season.items]);
 
-  const filteredItems = useMemo(
+  const alertItems = useMemo(
     () =>
-      season.items.filter(item => {
-        if (statusFilter !== 'all' && item.status !== statusFilter) return false;
-        if (yearFilter !== 'all' && !item.race?.race_date?.startsWith(yearFilter)) return false;
-        return true;
-      }),
-    [season.items, statusFilter, yearFilter],
+      season.items.filter(
+        item => item.race?.status === 'cancelled' || item.race?.status === 'postponed',
+      ),
+    [season.items],
   );
 
-  if (!open) return null;
+  const todayIso = useMemo(() => todayParisIso(), []);
+
+  const filteredItems = useMemo(() => {
+    const needle = searchQuery.trim().toLowerCase();
+    return season.items.filter(item => {
+      if (statusFilter !== 'all' && item.status !== statusFilter) return false;
+      if (yearFilter !== 'all' && !item.race?.race_date?.startsWith(yearFilter)) return false;
+      if (timeFilter === 'upcoming' && (item.race?.race_date || '') < todayIso) return false;
+      if (timeFilter === 'past' && (item.race?.race_date || '') >= todayIso) return false;
+      if (needle) {
+        const haystack = [
+          item.race?.name,
+          item.race?.event_name,
+          item.race?.location?.commune_name,
+          item.race?.organizer,
+          item.note,
+        ]
+          .filter(Boolean)
+          .join(' ')
+          .toLowerCase();
+        if (!haystack.includes(needle)) return false;
+      }
+      return true;
+    });
+  }, [season.items, statusFilter, yearFilter, timeFilter, searchQuery, todayIso]);
 
   const handleStatusChange = async (raceId, status) => {
     setActionError('');
@@ -208,7 +244,9 @@ export function SeasonModal({
               {userInitials(user)}
             </span>
             <div>
-              <h2 id="season-modal-title">Ma saison</h2>
+              <h2 id="season-modal-title">
+                {activeTab === 'account' ? 'Mon compte' : 'Ma saison'}
+              </h2>
               <p className="season-account-identity">
                 {user?.name ? `${user.name} · ` : ''}
                 {user?.email || ''}
@@ -217,14 +255,16 @@ export function SeasonModal({
           </div>
 
           <div className="season-header-actions">
-            <button
-              type="button"
-              className="outline-button"
-              disabled={season.items.length === 0}
-              onClick={handleExport}
-            >
-              Exporter .ics
-            </button>
+            {activeTab === 'season' && (
+              <button
+                type="button"
+                className="outline-button"
+                disabled={season.items.length === 0}
+                onClick={handleExport}
+              >
+                Exporter .ics
+              </button>
+            )}
             <button type="button" className="outline-button" onClick={onSignOut}>
               Déconnexion
             </button>
@@ -239,96 +279,182 @@ export function SeasonModal({
           </div>
         </header>
 
-        <div className="season-toolbar">
-          <div className="season-summary-pills" role="group" aria-label="Filtrer par statut">
-            <button
-              type="button"
-              className="summary-pill"
-              aria-pressed={statusFilter === 'all'}
-              onClick={() => setStatusFilter('all')}
-            >
-              Toutes <strong>{season.total}</strong>
-            </button>
-            {SEASON_STATUSES.map(status => (
-              <button
-                key={status.code}
-                type="button"
-                className="summary-pill"
-                aria-pressed={statusFilter === status.code}
-                onClick={() => setStatusFilter(status.code)}
-              >
-                {status.label} <strong>{season.counts[status.code] || 0}</strong>
-              </button>
-            ))}
-          </div>
-
-          <label className="season-year-filter">
-            <span className="visually-hidden">Filtrer par année</span>
-            <select value={yearFilter} onChange={event => setYearFilter(event.target.value)}>
-              <option value="all">Toutes les années</option>
-              {years.map(year => (
-                <option key={year} value={year}>
-                  {year}
-                </option>
-              ))}
-            </select>
-          </label>
+        <div className="season-modal-tabs" role="tablist" aria-label="Sections du compte">
+          <button
+            type="button"
+            role="tab"
+            className="season-modal-tab"
+            aria-selected={activeTab === 'season'}
+            onClick={() => setActiveTab('season')}
+          >
+            Ma saison
+          </button>
+          <button
+            type="button"
+            role="tab"
+            className="season-modal-tab"
+            aria-selected={activeTab === 'account'}
+            onClick={() => setActiveTab('account')}
+          >
+            Mon compte
+          </button>
         </div>
 
-        <p className="season-ffc-note">
-          Le statut « Inscrit » est déclaratif et n’est pas vérifié auprès de la FFC.
-        </p>
+        {activeTab === 'season' ? (
+          <>
+            <div className="season-toolbar">
+              <div className="season-summary-pills" role="group" aria-label="Filtrer par statut">
+                <button
+                  type="button"
+                  className="summary-pill"
+                  aria-pressed={statusFilter === 'all'}
+                  onClick={() => setStatusFilter('all')}
+                >
+                  Toutes <strong>{season.total}</strong>
+                </button>
+                {SEASON_STATUSES.map(status => (
+                  <button
+                    key={status.code}
+                    type="button"
+                    className="summary-pill"
+                    aria-pressed={statusFilter === status.code}
+                    onClick={() => setStatusFilter(status.code)}
+                  >
+                    {status.label} <strong>{season.counts[status.code] || 0}</strong>
+                  </button>
+                ))}
+              </div>
 
-        <div className="modal-body season-modal-body">
-          {season.error && (
-            <div className="notice danger" role="alert">
-              <span>{season.error} </span>
-              <button type="button" className="text-button" onClick={season.refreshSeason}>
-                Réessayer
-              </button>
+              <label className="season-year-filter">
+                <span className="visually-hidden">Filtrer par année</span>
+                <select value={yearFilter} onChange={event => setYearFilter(event.target.value)}>
+                  <option value="all">Toutes les années</option>
+                  {years.map(year => (
+                    <option key={year} value={year}>
+                      {year}
+                    </option>
+                  ))}
+                </select>
+              </label>
             </div>
-          )}
 
-          {actionError && (
-            <p className="notice danger" role="alert">
-              {actionError}
-            </p>
-          )}
-
-          {season.status === 'loading' && season.items.length === 0 ? (
-            <p className="hint">Chargement de votre calendrier personnel…</p>
-          ) : season.items.length === 0 ? (
-            <div className="season-empty">
-              <h3>Aucune course sauvegardée pour l’instant</h3>
-              <p className="hint">
-                Cliquez sur ☆ dans la liste ou ouvrez la fiche d’un départ pour préparer votre
-                saison.
-              </p>
-              <button type="button" className="primary-cta" onClick={onClose}>
-                Explorer les courses
-              </button>
-            </div>
-          ) : filteredItems.length === 0 ? (
-            <p className="hint">Aucune course ne correspond à ce filtre dans Ma saison.</p>
-          ) : (
-            <div className="season-list">
-              {filteredItems.map(item => (
-                <SeasonRaceRow
-                  key={item.race_id}
-                  item={item}
-                  busy={season.savingIds.has(item.race_id)}
-                  onStatusChange={handleStatusChange}
-                  onNoteSave={handleNoteSave}
-                  onRemove={handleRemove}
-                  onOpenRace={raceId => {
-                    onClose();
-                    onOpenRace(raceId);
-                  }}
+            {season.items.length > 0 && (
+              <div className="season-filter-row">
+                <input
+                  type="search"
+                  className="season-search-input"
+                  aria-label="Rechercher dans Ma saison"
+                  value={searchQuery}
+                  onChange={event => setSearchQuery(event.target.value)}
+                  placeholder="Rechercher une course, commune, club ou note…"
                 />
-              ))}
+
+                <div className="segmented season-time-filter" role="group" aria-label="Filtrer par période">
+                  {[
+                    ['all', 'Toutes'],
+                    ['upcoming', 'À venir'],
+                    ['past', 'Passées'],
+                  ].map(([value, label]) => (
+                    <button
+                      key={value}
+                      type="button"
+                      aria-pressed={timeFilter === value}
+                      onClick={() => setTimeFilter(value)}
+                    >
+                      {label}
+                    </button>
+                  ))}
+                </div>
+
+                {filteredItems.length !== season.items.length && (
+                  <span className="season-filtered-count">
+                    {filteredItems.length} / {season.items.length} affichées
+                  </span>
+                )}
+              </div>
+            )}
+
+            <p className="season-ffc-note">
+              Le statut « Inscrit » est déclaratif et n’est pas vérifié auprès de la FFC.
+            </p>
+
+            <div className="modal-body season-modal-body">
+              {alertItems.length > 0 && (
+                <div className="season-alert-banner" role="status">
+                  <strong>
+                    {alertItems.length === 1
+                      ? '1 course suivie a changé de statut :'
+                      : `${alertItems.length} courses suivies ont changé de statut :`}
+                  </strong>{' '}
+                  {alertItems
+                    .map(
+                      item =>
+                        `${item.race.name} (${item.race.status === 'cancelled' ? 'annulée' : 'reportée'})`,
+                    )
+                    .join(' · ')}
+                </div>
+              )}
+
+              {season.error && (
+                <div className="notice danger" role="alert">
+                  <span>{season.error} </span>
+                  <button type="button" className="text-button" onClick={season.refreshSeason}>
+                    Réessayer
+                  </button>
+                </div>
+              )}
+
+              {actionError && (
+                <p className="notice danger" role="alert">
+                  {actionError}
+                </p>
+              )}
+
+              {season.status === 'loading' && season.items.length === 0 ? (
+                <p className="hint">Chargement de votre calendrier personnel…</p>
+              ) : season.items.length === 0 ? (
+                <div className="season-empty">
+                  <h3>Aucune course sauvegardée pour l’instant</h3>
+                  <p className="hint">
+                    Cliquez sur ☆ dans la liste ou ouvrez la fiche d’un départ pour préparer votre
+                    saison.
+                  </p>
+                  <button type="button" className="primary-cta" onClick={onClose}>
+                    Explorer les courses
+                  </button>
+                </div>
+              ) : filteredItems.length === 0 ? (
+                <p className="hint">Aucune course ne correspond à ce filtre dans Ma saison.</p>
+              ) : (
+                <div className="season-list">
+                  {filteredItems.map(item => (
+                    <SeasonRaceRow
+                      key={item.race_id}
+                      item={item}
+                      busy={season.savingIds.has(item.race_id)}
+                      onStatusChange={handleStatusChange}
+                      onNoteSave={handleNoteSave}
+                      onRemove={handleRemove}
+                      onOpenRace={raceId => {
+                        onClose();
+                        onOpenRace(raceId);
+                      }}
+                    />
+                  ))}
+                </div>
+              )}
             </div>
-          )}
-        </div>
+          </>
+        ) : (
+          <div className="modal-body season-modal-body">
+            <AccountPanel
+              user={user}
+              auth={auth}
+              season={season}
+              onAccountDeleted={onAccountDeleted}
+            />
+          </div>
+        )}
       </section>
     </div>
   );

@@ -223,4 +223,34 @@ describe('AuthModal', () => {
 
     await waitFor(() => expect(screen.getByRole('alert').textContent).toBe('Trop de tentatives.'));
   });
+
+  it('resets mode, inputs, and error banner when closed and reopened', async () => {
+    const auth = makeAuth({
+      signInEmail: vi.fn().mockResolvedValue({
+        data: null,
+        error: { code: 'INVALID_EMAIL_OR_PASSWORD', message: 'E-mail ou mot de passe incorrect.' },
+      }),
+    });
+
+    const { rerender } = render(<AuthModal open={true} onClose={vi.fn()} auth={auth} />);
+
+    fireEvent.click(screen.getByRole('tab', { name: 'Créer un compte' }));
+    fireEvent.change(screen.getByLabelText('Adresse e-mail'), {
+      target: { value: 'stale@club.fr' },
+    });
+    fireEvent.click(screen.getByRole('tab', { name: 'Connexion' }));
+    fireEvent.change(screen.getByLabelText('Mot de passe'), {
+      target: { value: 'BadSecret1!' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Se connecter' }));
+
+    await waitFor(() => expect(screen.getByRole('alert')).toBeTruthy());
+
+    rerender(<AuthModal open={false} onClose={vi.fn()} auth={auth} />);
+    rerender(<AuthModal open={true} onClose={vi.fn()} auth={auth} />);
+
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(screen.getByLabelText('Adresse e-mail').value).toBe('');
+    expect(screen.getByLabelText('Mot de passe').value).toBe('');
+  });
 });

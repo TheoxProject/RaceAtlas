@@ -3,8 +3,12 @@
  */
 import { useEffect, useState } from 'react';
 
-export function AuthModal({
-  open,
+export function AuthModal(props) {
+  if (!props.open) return null;
+  return <AuthModalDialog {...props} />;
+}
+
+function AuthModalDialog({
   onClose,
   auth,
   pendingRacePrompt = false,
@@ -21,15 +25,12 @@ export function AuthModal({
   const [info, setInfo] = useState('');
 
   useEffect(() => {
-    if (!open) return undefined;
     const onKeyDown = event => {
       if (event.key === 'Escape') onClose();
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [open, onClose]);
-
-  if (!open) return null;
+  }, [onClose]);
 
   const switchMode = nextMode => {
     setMode(nextMode);
