@@ -155,6 +155,34 @@ describe('authClient error normalization', () => {
       message: 'Fallback message',
     });
   });
+
+  it('maps INVALID_ORIGIN errors to a clear French message', async () => {
+    const baseUrl = 'https://auth.example.test/err-origin';
+    const thrown = Object.assign(new Error('Invalid origin'), {
+      status: 403,
+      error: {
+        code: 'INVALID_ORIGIN',
+        status: 403,
+        message: 'Invalid origin',
+      },
+    });
+    const client = {
+      signIn: {
+        email: vi.fn().mockRejectedValue(thrown),
+      },
+    };
+    mockClients.set(baseUrl, client);
+
+    const res = await signInEmail(baseUrl, { email: 'rider@club.fr', password: 'Secret1234!' });
+
+    expect(res.data).toBeNull();
+    expect(res.error).toEqual({
+      code: 'INVALID_ORIGIN',
+      status: 403,
+      message:
+        'Ce domaine n’est pas autorisé pour la connexion. Vérifiez l’adresse du site ou contactez l’administrateur.',
+    });
+  });
 });
 
 describe('authClient account management methods', () => {
