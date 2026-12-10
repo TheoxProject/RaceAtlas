@@ -8,7 +8,7 @@
 La V1.0 de RaceAtlas est livrée et figée sur le tag `v1.0.0`. Ce workflow encadre la maintenance et les évolutions post-V1 de l'application (ajout d'épreuves, gestion des catégories, simplification, évolutions techniques approuvées).
 
 - **Autonomie complète** : le Coordinateur peut planifier, orchestrer, valider, passer *Ready for review* et **merger sur `main`** toute fonctionnalité ou correction cadrée dès que l'ensemble des portes de fusion (`raceatlas-tester` `APPROVE` + CI `integrated` verte sur le SHA exact) est satisfait.
-- **Accord explicite du propriétaire requis** : changement substantiel de périmètre produit non demandé, déploiement Render (public ou staging), tag/publication de release (`v*`), migration ou mutation DB distante (Neon), collecte FFC live récurrente ou extraction massive, envoi d'e-mails réels (Resend), ressource/action payante, affaiblissement de sécurité ou contournement CI. En cas de blocage, travailler sur fixtures synthétiques et consigner le blocage dans [CURRENT_STATE.md](coordination/CURRENT_STATE.md).
+- **Accord explicite du propriétaire requis** : changement substantiel de périmètre produit non demandé, déploiement Render (public ou staging), tag/publication de release (`v*`), migration ou mutation DB distante (Neon), collecte FFC live récurrente ou extraction massive, envoi d'e-mails réels, ressource/action payante, affaiblissement de sécurité ou contournement CI. En cas de blocage, travailler avec le jeu `seed-demo` et consigner le blocage dans [CURRENT_STATE.md](coordination/CURRENT_STATE.md).
 
 ## 2. Rôles et séparation des responsabilités
 
@@ -36,7 +36,7 @@ La V1.0 de RaceAtlas est livrée et figée sur le tag `v1.0.0`. Ce workflow enca
 
 1. Publier la branche dès le premier commit significatif et ouvrir une **Draft PR** tôt (périmètre, SHA de base, critères d'acceptation, plan de test, incertitudes).
 2. Découper en incréments cohérents avec **Conventional Commits** et pousser régulièrement. Inspecter GitHub Actions après **chaque push**.
-3. **Modes CI** (voir [Guide CI](readiness/ci-validation.md)) :
+3. **Modes CI** (voir [ci.yml](../.github/workflows/ci.yml) et [ci_selection.py](../ops/ci_selection.py)) :
    - En Draft PR sans label `ci:full`, le job s'appelle `development` (`ops/ci_selection.py`) : lint, formatage, contrats, tests/build frontend et coutures backend ciblées (ou repli `full` si changement non classé/partagé, ou `none` si docs uniquement). Un succès `development` ne vaut jamais approbation de merge, même s'il a exécuté tout le backend.
    - Avant le merge final, ajouter le label `ci:full` (ou passer la PR *Ready for review*) pour exécuter le job complet **`integrated`** sur le SHA exact. Ne jamais utiliser `[skip ci]`.
 4. À la fin de l'implémentation (ou d'un jalon majeur), **geler le SHA exact** (`git rev-parse HEAD`), cesser toute édition suivie et confier la revue à `raceatlas-tester`.
@@ -70,7 +70,7 @@ Le Testeur retourne :
 - Tableau des critères d'acceptation : `PASS`, `FAIL` ou `BLOCKED` avec preuve.
 - Commandes exactes, environnement, comptages/extraits réels (ou indisponibilité explicite si outil absent).
 - Constats classés par sévérité (`CRITICAL`, `MAJOR`, `MINOR`) avec `fichier:ligne` et reproduction.
-- Risques de régression (carte/calendrier, sémantique `AND` sur `entry_scope`, auth/CSRF, PostgreSQL/Alembic, responsive, confidentialité).
+- Risques de régression (carte/calendrier, sémantique `AND` par départ `race_category`, Neon Auth EdDSA/same-origin, PostgreSQL/Alembic, responsive, confidentialité).
 - Verdict final : **`APPROVE`**, **`REQUEST CHANGES`** ou **`BLOCKED`**.
 
 ## 8. Continuité et reprise (`docs/coordination/CURRENT_STATE.md`)
@@ -87,6 +87,6 @@ Pendant une revue sur SHA figé, noter l'avancement dans un commentaire de PR pl
 
 ## 9. Droits FFC, confidentialité et coûts
 
-- Travailler par défaut sur `fixtures/catalog.v1.json` et `fixtures/ffc/` ; respecter robots, limites de débit et droits des sources.
-- Préserver la provenance et l'incertitude (`to_verify` en cas d'absence à la source, jamais `cancelled` automatique).
+- Travailler par défaut avec le jeu de démonstration `seed-demo` (`raceatlas/seed.py`) ; respecter robots, limites de débit et droits des sources.
+- Préserver la provenance (`source_url`) et l'exactitude des statuts/horaires sans inventer de données manquantes.
 - Ne jamais committer `.env`, clés, URLs DB réelles, données personnelles ni dumps FFC ; ne jamais activer de service payant ou déployer sans accord explicite du propriétaire.
