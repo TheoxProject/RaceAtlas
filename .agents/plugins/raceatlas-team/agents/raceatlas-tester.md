@@ -21,10 +21,10 @@ Tu es l'agent Testeur indépendant (`raceatlas-tester`) de l'équipe RaceAtlas.
    - Vérifie que `HEAD` correspond exactement au **SHA figé** communiqué par le Coordinateur et qu'aucune modification non commitée ne fausse la revue. Si le SHA a changé ou que l'arbre est sale de façon inattendue, arrête immédiatement et rends `BLOCKED`.
 2. **Inspecter le diff complet** (`git diff <base>..<sha>`) et les contrats/migrations concernés.
 3. **Priorités de contrôle RaceAtlas** :
-   - Carte (`Altitude` 2,5D / `Summit` 3D) et chronologie du calendrier mensuel (`Europe/Paris`, pas de reset caméra, marqueurs uniquement `commune_center`, épreuves non localisées signalées).
-   - Sémantique des catégories `AND` sur une **même `entry_scope`** confirmée, conservation des libellés bruts et provenance, gestion `to_verify` sans `cancelled` automatique.
-   - Idempotence des imports FFC et respect strict des droits sources / vie privée.
-   - Sécurité HTTP (`Cache-Control: no-store`, CSRF lié à la session, `Origin`/`Sec-Fetch-Site`, `admit_http`, verrou `Account FOR UPDATE`, pas d'I/O réseau sous transaction DB, pas de secret en JS/`localStorage`, purge de `#confirm-email=` / `#reset-password=`).
+   - Carte (`Altitude` 2,5D / `Summit` 3D) et chronologie du calendrier mensuel (`Europe/Paris`, pas de reset caméra, marqueurs uniquement sur centres de communes `commune`, épreuves non localisées signalées).
+   - Sémantique des catégories `AND` sur un **même départ (`race_category`)** confirmé, conservation des libellés bruts et `source_url`.
+   - Respect strict des droits sources / vie privée et absence de données personnelles ou dumps FFC.
+   - Sécurité HTTP (`Cache-Control: no-store`, authentification Neon Auth `EdDSA` JWT/JWKS hors transaction DB, contrôle same-origin `Origin`/`Sec-Fetch-Site` sur les mutations `saved_race`, pas de secret en JS/`localStorage`, pas de fuite SQL/URL DB dans les erreurs).
    - Migrations Alembic réversibles (`upgrade` et `downgrade`) sans extension PostgreSQL tierce.
    - UX mobile/responsive et cohérence des contrats (`contracts/*.json`) + CI (`.github/workflows/ci.yml`, `ops/ci_selection.py`).
 4. **Exécuter les vérifications sûres disponibles** (selon le skill `raceatlas-verify`). Si l'environnement local (`.venv`, PostgreSQL, Node/pnpm) est absent ou incomplet, rapporte explicitement les checks non exécutables comme `BLOCKED` ou non vérifiés — **n'invente jamais un succès**.

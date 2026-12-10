@@ -40,12 +40,12 @@ pnpm --dir frontend install --frozen-lockfile
 $env:RACEATLAS_ENV = 'local'
 $env:DATABASE_URL = 'postgresql+psycopg://raceatlas:raceatlas@127.0.0.1:5432/raceatlas_dev'
 .\.venv\Scripts\python.exe -m alembic upgrade head
-.\.venv\Scripts\python.exe -m flask --app raceatlas:create_app seed-synthetic
+.\.venv\Scripts\python.exe -m flask --app raceatlas:create_app seed-demo
 pnpm --dir frontend build
 .\.venv\Scripts\python.exe -m waitress --listen=127.0.0.1:5000 --call raceatlas:create_app
 ```
 
-- Application locale : `http://127.0.0.1:5000` (choisir l'année 2026 pour consulter la plupart des épreuves synthétiques).
+- Application locale : `http://127.0.0.1:5000` (choisir l'année 2026 pour consulter la plupart des départs de démo ; `flask --app raceatlas:create_app reset-db --yes` réinitialise et repeuple la base locale).
 - Rechargement à chaud frontend (2e terminal, backend actif sur `:5000`) : `pnpm --dir frontend dev` -> `http://127.0.0.1:5173` (proxy `/api` vers `:5000`).
 - Point d'entrée hébergement public (nécessite `RACEATLAS_ENV=production`, `PORT`, `DATABASE_URL` avec `sslmode=verify-full&sslrootcert=...`, **ne pas déployer sans accord propriétaire**) : `python -m raceatlas.serve`.
 
