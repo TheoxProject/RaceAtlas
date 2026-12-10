@@ -166,14 +166,11 @@ export function MapView({
 
         for (const { feature, properties, ids, style } of visibleFeatures) {
           const hasSaved = Number(properties.saved_count || 0) > 0;
-          const isSameDisciplineMixed =
-            !properties.cluster && style.mixed && style.id !== neutralStyle.id;
           const button = document.createElement('button');
           button.type = 'button';
           button.className = [
             'race-marker',
             properties.cluster ? 'cluster-marker' : '',
-            isSameDisciplineMixed ? 'is-mixed' : '',
             hasSaved ? 'has-saved' : '',
           ]
             .filter(Boolean)

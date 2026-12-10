@@ -1,12 +1,11 @@
 /**
- * Discipline-grouped color palette, per-type Lucide icons, and French labels for map markers and UI.
+ * Discipline-grouped color palette, per-type icons, and French labels for map markers and UI.
  */
 import { SPORTS, TYPES } from './constants.js';
 
 const PALETTE = {
   road: {
     base: '#b91c1c',
-    flagshipIcon: 'bike',
     types: {
       road_race: '#b91c1c',
       time_trial: '#991b1b',
@@ -18,7 +17,6 @@ const PALETTE = {
   },
   track: {
     base: '#1d4ed8',
-    flagshipIcon: 'infinity',
     types: {
       track: '#1d4ed8',
       cycling_school: '#0369a1',
@@ -26,7 +24,6 @@ const PALETTE = {
   },
   cyclocross: {
     base: '#7e22ce',
-    flagshipIcon: 'snowflake',
     types: {
       cyclocross: '#7e22ce',
       cycling_school: '#a21caf',
@@ -34,7 +31,6 @@ const PALETTE = {
   },
   gravel: {
     base: '#a16207',
-    flagshipIcon: 'route',
     types: {
       gravel_race: '#a16207',
       cyclosportive: '#854d0e',
@@ -43,7 +39,6 @@ const PALETTE = {
   },
   mtb: {
     base: '#15803d',
-    flagshipIcon: 'trees',
     types: {
       xco: '#15803d',
       enduro: '#166534',
@@ -55,7 +50,7 @@ const PALETTE = {
 };
 
 const TYPE_ICONS = {
-  road_race: 'bike',
+  road_race: 'road-bike',
   time_trial: 'timer',
   hill_climb: 'mountain',
   cyclosportive: 'users',
@@ -88,7 +83,7 @@ for (const discipline of Object.keys(SPORTS)) {
     discipline,
     type: null,
     color: palette.base,
-    icon: palette.flagshipIcon,
+    icon: 'layers',
     mixed: true,
     label: `${SPORTS[discipline]} · plusieurs types`,
   });
@@ -103,7 +98,7 @@ for (const discipline of Object.keys(SPORTS)) {
       discipline,
       type,
       color: palette.types[type] || palette.base,
-      icon: TYPE_ICONS[type] || palette.flagshipIcon,
+      icon: TYPE_ICONS[type] || 'layers',
       mixed: false,
       label: typeLabel,
     });

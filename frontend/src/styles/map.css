@@ -72,22 +72,9 @@
   color: #fff;
 }
 
-.race-marker.is-mixed {
-  box-shadow:
-    0 0 0 2px var(--race-type-color),
-    0 4px 12px rgba(17, 31, 55, 0.28);
-}
-
 .race-marker.has-saved {
   box-shadow:
     0 0 0 2px var(--orange),
-    0 4px 12px rgba(17, 31, 55, 0.28);
-}
-
-.race-marker.is-mixed.has-saved {
-  box-shadow:
-    0 0 0 2px var(--race-type-color),
-    0 0 0 4px var(--orange),
     0 4px 12px rgba(17, 31, 55, 0.28);
 }
 
@@ -358,12 +345,6 @@
   display: inline-grid;
   place-items: center;
   flex-shrink: 0;
-}
-
-.legend-icon.is-mixed {
-  box-shadow:
-    0 0 0 2px #fff,
-    0 0 0 3px var(--race-type-color);
 }
 
 .center-banner {
