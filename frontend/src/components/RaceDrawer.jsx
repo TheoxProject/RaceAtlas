@@ -5,6 +5,7 @@ import { formatDate, formatTime } from '../utils/dates.js';
 import { raceStyle, raceStyleLabel } from '../utils/raceStyles.js';
 import { seasonStatusLabel } from '../utils/season.js';
 import { RaceDetail } from './RaceDetail.jsx';
+import { RaceTypeIcon } from './RaceTypeIcon.jsx';
 
 function groupRaces(races) {
   const groups = new Map();
@@ -35,10 +36,12 @@ function RaceCard({ race, savedEntry, saving, onSelect, onQuickToggleSave }) {
         <div className="race-card-top">
           <span className="race-card-type">
             <span
-              className="legend-swatch"
+              className="legend-icon"
               style={{ '--race-type-color': style.color }}
               aria-hidden="true"
-            />
+            >
+              <RaceTypeIcon name={style.icon} size={12} />
+            </span>
             <span>{raceStyleLabel(race, style)}</span>
           </span>
           <span className="race-card-badges">

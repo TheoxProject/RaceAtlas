@@ -7,6 +7,7 @@ import { downloadSeasonIcs } from '../utils/icsExport.js';
 import { raceStyle, raceStyleLabel } from '../utils/raceStyles.js';
 import { SEASON_STATUSES, userInitials } from '../utils/season.js';
 import { AccountPanel } from './AccountPanel.jsx';
+import { RaceTypeIcon } from './RaceTypeIcon.jsx';
 
 function SeasonRaceRow({ item, busy, onStatusChange, onNoteSave, onRemove, onOpenRace }) {
   const race = item.race;
@@ -26,10 +27,12 @@ function SeasonRaceRow({ item, busy, onStatusChange, onNoteSave, onRemove, onOpe
         <div className="season-row-top">
           <span className="race-card-type">
             <span
-              className="legend-swatch"
+              className="legend-icon"
               style={{ '--race-type-color': style.color }}
               aria-hidden="true"
-            />
+            >
+              <RaceTypeIcon name={style.icon} size={12} />
+            </span>
             <span>{raceStyleLabel(race, style)}</span>
           </span>
 

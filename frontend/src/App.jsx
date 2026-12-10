@@ -402,6 +402,7 @@ export function App() {
 
         {view === 'map' && (
           <MapControls
+            filters={filters}
             mode={mode}
             setMode={setMode}
             terrainFailed={terrainFailed}

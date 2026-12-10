@@ -5,6 +5,7 @@ import { MapTypeSwitcher } from './MapTypeSwitcher.jsx';
 import { RaceTypeLegend } from './RaceTypeLegend.jsx';
 
 export function MapControls({
+  filters,
   mode,
   setMode,
   terrainFailed,
@@ -14,7 +15,7 @@ export function MapControls({
   return (
     <>
       <div className="map-bottom-left" aria-label="Légende de la carte">
-        <RaceTypeLegend />
+        <RaceTypeLegend filters={filters} />
       </div>
 
       <div className="map-bottom-right-tools" aria-label="Type de carte et relief">
