@@ -39,6 +39,31 @@
   box-shadow: 0 4px 12px rgba(17, 31, 55, 0.28);
 }
 
+.race-marker-icon {
+  width: 18px;
+  height: 18px;
+  color: #fff;
+  pointer-events: none;
+}
+
+.race-marker-count {
+  position: absolute;
+  right: -6px;
+  bottom: -6px;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 4px;
+  border-radius: 9px;
+  background: #fff;
+  color: var(--navy);
+  font-size: 10px;
+  font-weight: 800;
+  line-height: 18px;
+  text-align: center;
+  box-shadow: 0 1px 4px rgba(17, 31, 55, 0.35);
+  pointer-events: none;
+}
+
 .cluster-marker {
   height: 44px;
   min-width: 44px;
@@ -47,9 +72,22 @@
   color: #fff;
 }
 
+.race-marker.is-mixed {
+  box-shadow:
+    0 0 0 2px var(--race-type-color),
+    0 4px 12px rgba(17, 31, 55, 0.28);
+}
+
 .race-marker.has-saved {
   box-shadow:
     0 0 0 2px var(--orange),
+    0 4px 12px rgba(17, 31, 55, 0.28);
+}
+
+.race-marker.is-mixed.has-saved {
+  box-shadow:
+    0 0 0 2px var(--race-type-color),
+    0 0 0 4px var(--orange),
     0 4px 12px rgba(17, 31, 55, 0.28);
 }
 
@@ -70,6 +108,10 @@
   left: 14px;
   bottom: 34px;
   z-index: var(--z-overlay);
+}
+
+.map-bottom-left:has(.legend-card) {
+  z-index: var(--z-popover);
 }
 
 .map-bottom-right-tools {
@@ -262,12 +304,27 @@
   left: 0;
   bottom: calc(100% + 10px);
   width: min(320px, calc(100vw - 28px));
+  max-height: min(42vh, 360px);
+  overflow-y: auto;
   padding: 14px;
   background: var(--surface-glass-strong);
   backdrop-filter: blur(12px);
   border: 1px solid var(--border);
   border-radius: var(--radius-md);
   box-shadow: var(--shadow-lg);
+}
+
+.legend-group + .legend-group {
+  margin-top: 10px;
+}
+
+.legend-group h4 {
+  margin: 0 0 6px;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--ink-muted);
 }
 
 .legend-list {
@@ -279,6 +336,12 @@
   margin: 0;
 }
 
+.legend-footer {
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px solid var(--border);
+}
+
 .legend-item {
   display: flex;
   align-items: center;
@@ -286,12 +349,21 @@
   font-size: 11px;
 }
 
-.legend-swatch {
-  width: 11px;
-  height: 11px;
+.legend-icon {
+  width: 20px;
+  height: 20px;
   border-radius: 50%;
   background: var(--race-type-color);
+  color: #fff;
+  display: inline-grid;
+  place-items: center;
   flex-shrink: 0;
+}
+
+.legend-icon.is-mixed {
+  box-shadow:
+    0 0 0 2px #fff,
+    0 0 0 3px var(--race-type-color);
 }
 
 .center-banner {

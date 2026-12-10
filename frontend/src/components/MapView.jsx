@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from 'react';
 import maplibregl from 'maplibre-gl';
 import 'maplibre-gl/dist/maplibre-gl.css';
 import { buildCommuneGeoJson, groupRacesByCommune } from '../utils/mapGroups.js';
+import { createIconElement } from '../utils/icons.js';
 import { DEFAULT_BASEMAP, getMapStyle } from '../utils/mapStyles.js';
 import { neutralStyle, raceStyles } from '../utils/raceStyles.js';
 
@@ -153,6 +154,7 @@ export function MapView({
               properties.race_ids,
               feature.geometry.coordinates,
               style.id,
+              style.icon,
             ])
             .sort(),
         );
@@ -164,16 +166,29 @@ export function MapView({
 
         for (const { feature, properties, ids, style } of visibleFeatures) {
           const hasSaved = Number(properties.saved_count || 0) > 0;
+          const isSameDisciplineMixed =
+            !properties.cluster && style.mixed && style.id !== neutralStyle.id;
           const button = document.createElement('button');
           button.type = 'button';
           button.className = [
             'race-marker',
             properties.cluster ? 'cluster-marker' : '',
+            isSameDisciplineMixed ? 'is-mixed' : '',
             hasSaved ? 'has-saved' : '',
           ]
             .filter(Boolean)
             .join(' ');
-          button.textContent = properties.race_count;
+          if (properties.cluster) {
+            button.textContent = properties.race_count;
+          } else {
+            button.appendChild(createIconElement(style.icon, 'race-marker-icon'));
+            if (Number(properties.race_count) > 1) {
+              const badge = document.createElement('span');
+              badge.className = 'race-marker-count';
+              badge.textContent = String(properties.race_count);
+              button.appendChild(badge);
+            }
+          }
           button.style.setProperty('--race-type-color', style.color);
           const baseTitle = properties.cluster
             ? `${properties.race_count} départs regroupés`

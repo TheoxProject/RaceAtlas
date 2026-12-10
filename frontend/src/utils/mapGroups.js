@@ -1,7 +1,7 @@
 /**
  * Groups located race starts by commune into MapLibre GeoJSON point features.
  */
-import { neutralStyle, raceStyle } from './raceStyles.js';
+import { disciplineMixedStyle, neutralStyle, raceStyle } from './raceStyles.js';
 
 /**
  * Group located race starts by commune_id and compute uniform vs mixed marker styling.
@@ -24,9 +24,18 @@ export function groupRacesByCommune(races, savedIds = null) {
   }
   return [...groups.values()].map(group => {
     const firstStyle = raceStyle(group.races[0]).id;
-    const styleId = group.races.every(race => raceStyle(race).id === firstStyle)
-      ? firstStyle
-      : neutralStyle.id;
+    const firstDiscipline = group.races[0].discipline;
+    let styleId;
+    if (group.races.every(race => raceStyle(race).id === firstStyle)) {
+      styleId = firstStyle;
+    } else if (
+      firstDiscipline &&
+      group.races.every(race => race.discipline === firstDiscipline)
+    ) {
+      styleId = disciplineMixedStyle(firstDiscipline).id;
+    } else {
+      styleId = neutralStyle.id;
+    }
     const savedCount = savedIds
       ? group.races.filter(race => savedIds.has(race.id)).length
       : 0;
