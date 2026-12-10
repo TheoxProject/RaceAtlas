@@ -400,23 +400,23 @@ export function App() {
           onPickCenter={handlePickCenter}
         />
 
-        {view === 'map' && (
-          <MapControls
-            filters={filters}
-            mode={mode}
-            setMode={setMode}
-            terrainFailed={terrainFailed}
-            basemap={basemap}
-            setBasemap={setBasemap}
-          />
-        )}
-
         {chooseCenter && (
           <div className="center-banner" role="status">
             Cliquez sur la carte pour choisir le centre de recherche.
           </div>
         )}
       </div>
+
+      {view === 'map' && (
+        <MapControls
+          filters={filters}
+          mode={mode}
+          setMode={setMode}
+          terrainFailed={terrainFailed}
+          basemap={basemap}
+          setBasemap={setBasemap}
+        />
+      )}
 
       {view === 'calendar' && (
         <CalendarView

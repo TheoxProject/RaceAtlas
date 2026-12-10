@@ -1,20 +1,22 @@
 /**
- * Inline Lucide icon node definitions and safe DOM SVG builder for map markers and React UI.
+ * Inline icon node definitions and safe DOM SVG builder for map markers and React UI.
  *
- * Source: lucide-static@0.468.0
- * Lucide icons, ISC License, Copyright (c) for portions of Lucide are held by
- * Cole Bemis 2013-2022 as part of Feather (MIT). All other copyright (c) for
- * Lucide are held by Lucide Contributors 2022.
+ * `road-bike` is a custom 24x24 Lucide-style drop-bar road bike SVG.
+ * All other icons are from lucide-static@0.468.0 (ISC License):
+ * Copyright (c) for portions of Lucide are held by Cole Bemis 2013-2022 as part of Feather (MIT).
+ * All other copyright (c) for Lucide are held by Lucide Contributors 2022.
  */
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
 
 export const ICON_NODES = {
-  bike: [
-    ['circle', { cx: '18.5', cy: '17.5', r: '3.5' }],
-    ['circle', { cx: '5.5', cy: '17.5', r: '3.5' }],
-    ['circle', { cx: '15', cy: '5', r: '1' }],
-    ['path', { d: 'M12 17.5V14l-3-3 4-3 2 3h2' }],
+  'road-bike': [
+    ['circle', { cx: '5.5', cy: '17', r: '3.5' }],
+    ['circle', { cx: '18.5', cy: '17', r: '3.5' }],
+    ['path', { d: 'M11 17 8 8' }],
+    ['path', { d: 'M6.5 8h3.5' }],
+    ['path', { d: 'M5.5 17 8.7 10h7.6L11 17Z' }],
+    ['path', { d: 'M18.5 17 15.5 7.5h2.5a1.75 1.75 0 0 1 0 3.5h-1' }],
   ],
   timer: [
     ['line', { x1: '10', x2: '14', y1: '2', y2: '2' }],

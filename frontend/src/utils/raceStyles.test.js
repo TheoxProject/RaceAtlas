@@ -15,6 +15,11 @@ import {
 
 describe('raceStyles and mapGroups', () => {
   it('resolves distinct styles for race types and combined labels', () => {
+    const roadRace = { discipline: 'road', race_type: 'road_race' };
+    expect(raceStyle(roadRace).key).toBe('road:road_race');
+    expect(raceStyle(roadRace).icon).toBe('road-bike');
+    expect(raceStyleLabel(roadRace)).toBe('Route · Course en ligne');
+
     const clm = { discipline: 'road', race_type: 'time_trial' };
     const style = raceStyle(clm);
     expect(style.key).toBe('road:time_trial');
@@ -52,6 +57,16 @@ describe('raceStyles and mapGroups', () => {
 
     const unknownDiscipline = raceStyle({ discipline: 'unknown', race_type: 'road_race' });
     expect(unknownDiscipline.id).toBe(neutralStyle.id);
+  });
+
+  it('gives every same-discipline mixed style the layers icon and sport base color', () => {
+    for (const discipline of Object.keys(SPORTS)) {
+      const mixed = disciplineMixedStyle(discipline);
+      expect(mixed.mixed).toBe(true);
+      expect(mixed.icon).toBe('layers');
+      expect(mixed.color).toMatch(/^#[0-9a-f]{6}$/i);
+      expect(mixed.color).not.toBe(neutralStyle.color);
+    }
   });
 
   it('defines a color and icon for all 18 valid discipline/type pairs', () => {

@@ -51,7 +51,7 @@ export function RaceTypeLegend({ filters }) {
           <ul className="legend-list legend-footer">
             <li className="legend-item">
               <span
-                className="legend-icon is-mixed"
+                className="legend-icon"
                 style={{ '--race-type-color': sampleMixed.color }}
                 aria-hidden="true"
               >
