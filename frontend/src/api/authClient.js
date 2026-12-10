@@ -27,6 +27,8 @@ const ERROR_MESSAGES = {
   EMAIL_CAN_NOT_BE_UPDATED: 'Impossible de modifier cette adresse e-mail.',
   SAME_EMAIL: 'La nouvelle adresse e-mail est identique à l’actuelle.',
   USER_NOT_FOUND: 'Compte introuvable.',
+  INVALID_ORIGIN:
+    'Ce domaine n’est pas autorisé pour la connexion. Vérifiez l’adresse du site ou contactez l’administrateur.',
 };
 
 const clientCache = new Map();
